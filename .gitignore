@@ -1,7 +1,11 @@
-.build/
-bin/
+node_modules/
 dist/
+.turbo/
+.build/
+coverage/
+*.tsbuildinfo
+.zcode/
 .slim-zcode/
-*.test
+bin/
 *.exe
-
+*.blob

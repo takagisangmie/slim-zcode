@@ -1,104 +1,69 @@
 # slim-zcode
 
-[English](README.md) · MIT · Go 1.24+ · **4.2.0-slim.1**
+基于 Apache-2.0 协议的 **ZCode** TypeScript 单体仓库裁剪而成的独立 **Node.js 24 Single Executable Application (SEA)** 命令行工具（保留 `apps/zcode-cli` 与核心 `@zcode/*` 运行时包）。
 
-一个单文件终端编程助手。可直接连接三种模型协议，支持会话恢复、并发读取、可编辑审批与本地 JSONL 接口。提示词独立编写，协议、进程管理和打包等组件采用 slim-cdx 的 MIT 许可 Go 代码。程序不内置商业客户端、账号服务、遥测、插件商店、远程配置或自动更新。
+## 相对于原版 ZCode 的裁剪与改造
 
-## 开始使用
+- **零遥测、零静默外连**：移除 `@zcode/telemetry`、OTLP trace/metrics 导出、设备 MID 采集、`x-zcode-*` / `HTTP-Referer` 追踪头、远端 CDN 模型配置同步，以及 `zcode.z.ai` 网关劫持。
+- **零商业账号登录墙**：移除 OAuth 浏览器登录、Coding Plan 权益墙与商业内容合规套话；支持直接通过 API Key 连接 Anthropic、OpenAI 与 Responses 兼容端点。
+- **移除桌面 / Web / Electron / Chromium 膨胀**：剔除 desktop、web、server、Playwright/Browser-Use 以及原生 `@napi-rs/keyring` 依赖。
+- **高额度默认参数**：
+  - 默认上下文窗口：**`500000`** tokens（`--context-window` / `-context-window` / `ZCODE_CONTEXT_WINDOW`）
+  - 默认最大输出 tokens：**`131072`**（128 KiB）（`--max-tokens` / `-max-tokens` / `ZCODE_MAX_TOKENS`）
+  - 默认不限制最大 turn 数（不再有 64 turn 硬上限，可通过 `--max-turns` / `-max-turns` 按需设置）
+- **完整保留原版工程安全性与稳定性机制**：
+  - `stream-retry-boundary.ts` + `runner-retry.ts` SSE `unexpected EOF` / 502 流式重试
+  - `turn-loop.ts` 自动 microcompact + autocompact 上下文压缩
+  - Anthropic `cache_control` ephemeral 断点缓存
+  - 工具大输出头尾（head + tail）预览，完整输出隔离溢写到工作区外（`~/.zcode/` 或 `os.tmpdir()`），不污染项目 `git status`
+  - `Edit` 工具严格保留 CRLF/LF 与无末尾换行（no-EOF-newline）
+  - 权限模式、子进程环境变量净化与日志敏感字段脱敏
 
-在工作目录运行程序。请把示例网址和模型名换成实际使用的网关和模型。支持关闭回显的终端会隐藏登录时输入的密钥。
+## 快速上手
 
-```sh
-slim-zcode --version
-slim-zcode auth login --provider openai --base-url https://gateway.example/v1 --model deepseek/deepseek-v4.1-flash
-slim-zcode auth status
-slim-zcode -p '找出主要入口并列出文件路径'
-slim-zcode -c --mode plan
-slim-zcode resume --last
-slim-zcode sessions list
-slim-zcode fork
-slim-zcode --resume SESSION_ID --output-format json -p '总结当前进展'
-slim-zcode auth logout
+```bash
+# Anthropic 直连
+export ANTHROPIC_API_KEY="sk-ant-..."
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"
+export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
+
+./bin/slim-zcode.exe --version
+./bin/slim-zcode.exe -p "分析当前仓库结构"
+
+# OpenAI / Responses 协议
+./bin/slim-zcode.exe -provider openai -base-url http://127.0.0.1:8080/v1 -api-key test -m gpt-4o -p "hello"
+./bin/slim-zcode.exe -provider responses -base-url http://127.0.0.1:8080/v1 -api-key test -m o3 -p "hello"
 ```
 
-在登录、状态或退出命令后加 `--global` 可管理全局凭据。工作区凭据优先。凭据和会话默认保存在 `~/.slim-zcode`，可用 `ZCODE_HOME` 更改目录。Windows 用仅当前用户可访问的受保护 DACL 创建文件。Unix 应用目录权限为 0700，文件为 0600。密钥、会话与撤销快照均为明文私有文件。退出只删除选定凭据文件，父进程的环境变量仍然有效。
+## CLI 参数（同时兼容单横线 `-` 与双横线 `--`）
 
-| `--provider` | 请求路径 | 密钥和地址环境变量 |
-|---|---|---|
-| `openai` | `/v1/chat/completions` | `OPENAI_API_KEY`、`OPENAI_BASE_URL` |
-| `anthropic` | `/v1/messages` | `ANTHROPIC_API_KEY`、`ANTHROPIC_BASE_URL` |
-| `responses` | `/v1/responses` | `OPENAI_API_KEY`、`OPENAI_BASE_URL` |
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| `-p`, `--print`, `--prompt <text>` | 无头执行单条提示词（支持传值、位置参数或 stdin） | — |
+| `-provider`, `--provider <type>` | 协议类型：`anthropic`、`openai` 或 `responses` | 自动 / `anthropic` |
+| `-m`, `--model <id>` | 覆盖模型 ID | `ANTHROPIC_MODEL` / `ZCODE_MODEL` |
+| `-base-url`, `--base-url <url>` | 覆盖 Base URL | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` |
+| `-api-key`, `--api-key <key>` | 覆盖 API Key | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` |
+| `-mode`, `--permission-mode <mode>` | `bypass`\|`default`\|`plan`\|`accept-edits`\|`dont-ask`（或 `yolo`\|`build`\|`plan`\|`edit`\|`guarded`） | `-p` 默认 `bypass` (`yolo`) |
+| `-context-window`, `--context-window <n>` | 上下文窗口大小 | `500000` (`ZCODE_CONTEXT_WINDOW`) |
+| `-max-tokens`, `--max-tokens <n>` | 最大输出 token 数 | `131072` (`ZCODE_MAX_TOKENS`) |
+| `-max-turns`, `--max-turns <n>` | 可选最大 turn 数限制 | 不限制 |
+| `-output-format`, `--output-format <fmt>` | `text`、`json` 或 `stream-json` | `text` |
+| `-c`, `--continue` | 恢复当前工作区最近一次会话 | — |
+| `--resume <sessionId\|last>` | 按会话 ID 或 `last` 恢复会话 | — |
+| `sessions` | 列出当前工作区持久化会话 | — |
+| `v4` / `app-server` | 启动 JSON-RPC stdio 服务 | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.2` | — |
 
-网关可通过 `ZCODE_PROVIDER`、`ZCODE_BASE_URL`、`ZCODE_MODEL` 和 `ZCODE_API_KEY` 配置。通用密钥请搭配明确的接口地址。只提供供应商专用密钥时，默认连接对应供应商的模型 API。地址可以带 `/v1` 或完整请求路径。命令行选项优先于环境变量，变更已绑定的接口地址时不会自动转发旧密钥。
+## 从源码构建（Node.js 24 + pnpm）
 
-`-p` 或 `--print` 只执行一轮，未指定文本时读取标准输入。`--output-format` 支持 `text`、`json` 和 `stream-json`，流式 JSONL 以 `result` 收尾。输出上限默认为 32768 token，可用 `--max-tokens` 或 `ZCODE_MAX_TOKENS` 更改。每次模型请求超时 600 秒，输出截断后最多续写两次。HTTP 400 直接返回错误。
-
-## 本地交互和恢复
-
-- Tab 补全命令与路径，↑/↓ 选择提示历史，支持括号粘贴和 Windows ConPTY 连续输入。输入 `@"中文 路径.txt" @diagram.png` 可附加文本与图片。存盘时以说明文字代替图片字节。
-- `/help`、`/cmd`、`/status`、`/plan`、`/mode`、`/model`、`/history`、`/branches`、`/fork`、`/mcp`、`/skills`、`/clear`、`/compact`、`/export [新文件]`、`/rewind N`、`/exit` 和 `sessions list` 均由本机处理。未知斜线命令也不会发往模型。使用 `//` 可发送以斜线开头的原文。
-- `--continue` 和 `resume --last` 按工作区恢复模型和计划状态，显式传入 `--model` 或 `--mode` 可以覆盖。进程结束后临时审批失效，恢复时 `bypass` 回到 `default`。
-- `/plan` 切换计划模式。`/rewind N` 按倒序逐项撤销最近 N 次 Write/Edit。每一步先比对文件摘要，遇到外部改动即停止。Shell、Hook 和其他进程的变更不在自动撤销范围内。新分支使用独立的撤销历史。
-- 首轮固定 CLI 指令、`--append-system-prompt` 以及从 `~/.zcode`、最近 Git 根目录到当前目录逐层读取的 AGENTS.md。没有 Git 根时只读取用户和当前目录。后续用 SHA-256 比对变动，在用户消息中追加更新或移除通知。`/compact` 保留最近 12 条文本消息的短摘录，下一轮重建快照。`/clear` 重置上下文并保留文件历史。Anthropic 分别在系统指令、最后一个工具和最后一个用户或工具结果块设置临时缓存标记。
-
-## 权限和扩展
-
-`default` 对修改请求审批。`plan` 在用户退出前阻止工作区写入。`accept-edits` 允许文件编辑，`dont-ask` 拒绝需要询问的动作，`bypass` 在显式权限规则内放行。审批时输入 `y` 单次放行，`s` 在当前会话内批准相同工具和参数，`e` 修改 JSON 参数后重新审核，`n` 拒绝。非交互模式不会等待授权。
-
-配置文件按 `--config file.json`、`ZCODE_CONFIG`、`$ZCODE_HOME/config.json` 的顺序查找。请只使用可信配置。
-
-```json
-{
-  "permissions": {"Write": "ask", "Edit": "allow", "Bash": "deny", "call_mcp_tool": "ask"},
-  "allow_private": false,
-  "hooks": {"PreToolUse": [], "PostToolUse": [], "Stop": []},
-  "mcpServers": {}
-}
+```bash
+pnpm install
+pnpm run typecheck
+pnpm run build
+pnpm --filter @zcode/cli exec node scripts/build-sea.mjs --target win-x64 --out ./bin/slim-zcode.exe
 ```
 
-每个 Hook 是接收 JSON 标准输入的 Shell 命令。前置 Hook 非零退出会阻止工具。MCP 服务器可填 `{"command":"program","args":[],"env":{}}` 或 `{"url":"https://example.org/mcp","headers":{}}`。客户端先初始化，再发送 initialized 通知并携带会话头。只读请求断线后可重连一次，执行结果不明的工具调用不会自动重放。
+## 开源许可
 
-| 能力 | 工具 |
-|---|---|
-| 工作区 | Read、Write、Edit、Bash、Glob、Grep、WebFetch |
-| 规划 | TodoRead、TodoWrite、EnterPlanMode、ExitPlanMode、AskUserQuestion |
-| 委派和发现 | Agent（Explore、general-purpose、fork）、Skill、ToolSearch、DeferredToolCall |
-| 状态与计划任务 | ListSessions、ReadSession、CronCreate、CronList、CronDelete |
-| MCP | WaitForMcpServers、list_mcp_tools、call_mcp_tool、list_resources、read_resource |
-
-最多并发执行十个独立读取，遇到写操作先等待前面的读取完成。相同工具及参数第三次告警，第四次拦截，第六次终止该轮。技能位于用户或工作区的 `.agents/skills/<名称>/SKILL.md` 和 `.zcode/skills/<名称>/SKILL.md`。`slim-zcode cron run` 在前台按本地时间执行最近会话的五字段数字 cron，也可用 `--resume ID` 指定会话。请避免多个进程同时写同一个会话。退出进程即停止调度。
-
-**运行边界**　原生文件工具检查工作区路径并拒绝链接，子进程会移除疑似密钥的环境变量，输出会遮盖已登记的敏感值。WebFetch 校验 DNS 和重定向，默认拒绝非公网地址，`allow_private` 可放宽此限制。程序没有内容分类器。Shell、Hook 和 MCP 程序继承当前操作系统用户权限，可访问工作区外的文件和网络。请先核对项目、命令、配置和服务地址。模型请求会把提示、附件和工具结果发给选定服务，WebFetch 和外部工具也能按请求联网。
-
-## JSONL 接口
-
-通过 `slim-zcode app-server --stdio` 或 `slim-zcode zcode-protocol-v4` 启动，每行发送一个 JSON 对象。
-
-```jsonl
-{"id":"s","method":"subscribe"}
-{"id":"1","method":"prompt","params":{"text":"列出入口文件"}}
-{"id":"2","method":"prompt","retryOf":"1"}
-```
-
-先收到 `ack`，再收到 `snapshot` 或 `result`。会话持久化已接收的 ID 和执行结果。重试返回缓存结果，若上次执行中断则报告结果未知。此本地单会话协议子集还支持 `session/list`、`session/resume`、`session/fork` 和 `model/list`。
-
-## 构建与验证
-
-```sh
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o slim-zcode ./cmd/slim-zcode
-go vet ./...
-go test -count=1 ./...
-```
-
-Windows 单文件打包使用 PowerShell 7。
-
-```powershell
-./scripts/fetch-rg.ps1
-./scripts/build-standalone.ps1
-./scripts/verify.ps1
-```
-
-脚本分别校验压缩包和 rg.exe 的 SHA-256。打包时把已验证的载荷、长度、摘要和标记附加到 `bin/slim-zcode.exe`，运行时再次校验提取缓存。Unix 可使用系统 ripgrep。缺少可用的 rg 或设置 `ZCODE_DISABLE_EMBEDDED_RG=1` 时使用 Go 内置搜索，无需在线下载。Windows 依次尝试 pwsh、Windows PowerShell 和 cmd，Unix 使用 bash 或 sh。用户命令或 MCP 配置所需的外部程序需另行安装。
-
-验证脚本在默认和系统精简 PATH 下测试 Windows，通过 `go vet` 检查五个目标，并在 `.build/` 中交叉编译 Unix 测试和二进制。CI 在 Windows、Linux 和 macOS 运行原生测试。`v*` 标签生成 Linux 与 macOS 的 amd64、arm64 版，Windows amd64 版和 `SHA256SUMS.txt`。详见 [许可证](LICENSE) 与 [第三方声明](THIRD_PARTY_NOTICES.md)。
-
+本仓库第一方代码遵循 Apache License, Version 2.0，详见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

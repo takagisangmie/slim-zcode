@@ -1,0 +1,30 @@
+packages:
+  - packages/*
+  - apps/zcode-cli
+  - apps/zcode-cli/packages/*
+supportedArchitectures:
+  os:
+    - current
+    - darwin
+    - linux
+    - win32
+  cpu:
+    - current
+    - x64
+    - arm64
+  libc:
+    - current
+    - glibc
+allowBuilds:
+  esbuild: true
+  koffi: true
+  unsafe-pointer: true
+overrides:
+  react: 19.2.5
+  react-dom: 19.2.5
+  zod: 4.6.5
+  "@ai-sdk/openai-compatible": 2.0.60
+patchedDependencies:
+  "@ai-sdk/openai-compatible@2.0.60": patches/@ai-sdk__openai-compatible@2.0.60.patch
+  "@ai-sdk/anthropic@3.0.81": patches/@ai-sdk__anthropic@3.0.81.patch
+  "chokidar@4.0.3": patches/chokidar@4.0.3.patch

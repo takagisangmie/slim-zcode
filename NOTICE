@@ -1,0 +1,14 @@
+slim-zcode
+Derived from ZCode (Apache License, Version 2.0).
+
+This product includes software originally developed by the ZCode authors
+and contributors, licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Modifications in slim-zcode:
+- Trimmed to the standalone CLI/TUI runtime and packaged as a Node.js 24 SEA binary.
+- Removed telemetry (`@zcode/telemetry`), OTLP exporters, remote CDN config sync,
+  gateway redirection, SaaS OAuth login walls, and commercial moderation boilerplate.
+- Added direct API-key provider configuration (Anthropic, OpenAI, Responses),
+  default 500000 context window / 131072 max output tokens, and CLI flag parity.
+
+Third-party package notices are listed in THIRD-PARTY-NOTICES.md.

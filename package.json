@@ -1,0 +1,28 @@
+{
+  "name": "slim-zcode",
+  "version": "4.2.0-slim.2",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "pnpm run build:sea:prepare",
+    "build:sea:prepare": "pnpm exec tsc -b packages/shared --force && pnpm --filter=\"{./apps/zcode-cli/packages/*}...\" --filter=!@zcode/cli -r build && pnpm --filter @zcode/cli build",
+    "build:sea": "pnpm run build:sea:prepare && pnpm --filter @zcode/cli sea",
+    "typecheck": "tsc -b packages/shared packages/model-option-map packages/provider packages/provider-node && pnpm --dir apps/zcode-cli typecheck",
+    "test": "pnpm --dir apps/zcode-cli test",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "esbuild": "^0.25.0",
+    "postject": "1.0.0-alpha.6",
+    "tsx": "^4.20.0",
+    "turbo": "^2.4.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.5",
+    "zod": "4.6.5"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
