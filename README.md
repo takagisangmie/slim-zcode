@@ -62,7 +62,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.4` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.5` | — |
 
 ## Building from Source (Node.js 24 + pnpm)
 

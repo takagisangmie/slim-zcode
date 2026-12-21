@@ -62,7 +62,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.4` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.5` | — |
 
 ## 从源码构建（Node.js 24 + pnpm）
 

@@ -27,7 +27,7 @@ export const zhCN: ZCodeCopy = {
 
 选项:
   -h, --help                   显示帮助
-  -v, --version                显示版本 (slim-zcode 4.2.0-slim.4)
+  -v, --version                显示版本 (slim-zcode 4.2.0-slim.5)
   -p, --print, --prompt <text> 无头运行单次 prompt（支持布尔标志+位置参数或 stdin）
   -provider, --provider <type> Provider 协议：anthropic、openai 或 responses
   -m, --model <id>             覆盖模型 ID（或 ANTHROPIC_MODEL / ZCODE_MODEL）

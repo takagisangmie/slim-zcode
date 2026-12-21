@@ -3,6 +3,7 @@ import {
   rewriteProviderBuiltinToolContent,
   type SseFrame,
 } from "./provider-builtin-tool-compat/contract.js";
+import { isAnthropicFirstPartyModelId } from "./strict-tool-schema.js";
 
 type ProviderFetch = typeof globalThis.fetch;
 
@@ -26,12 +27,57 @@ function applyAnthropicRequestBodyCompatibility(
   if (!body) return init;
   const restoredSelectorBody = restoreMemorySelectorMessageBoundaries(body);
   const restoredSystemBody = restoreMidConversationSystemStringContent(restoredSelectorBody);
-  if (restoredSystemBody === body) return init;
+  const markedPreviousTurn = markPreviousTurnForLongToolBatch(restoredSystemBody);
+  if (restoredSystemBody === body && !markedPreviousTurn) return init;
 
   return {
     ...init,
     body: JSON.stringify(restoredSystemBody),
   };
+}
+
+// Claude 从断点本身起只回看 20 个 block。SDK 合并完并行结果后，按实际 wire
+// 数量判断上一轮尾部是否已越界。只改本次刚解析的 JSON，保留本轮尾部写入。
+function markPreviousTurnForLongToolBatch(body: Record<string, unknown>): boolean {
+  if (typeof body.model !== "string" || !isAnthropicFirstPartyModelId(body.model)) return false;
+  if (body.cache_control || !Array.isArray(body.messages)) return false;
+  const messages = body.messages;
+  const results = safeRecord(messages.at(-1));
+  const assistant = safeRecord(messages.at(-2));
+  const previous = safeRecord(messages.at(-3));
+  if (
+    results?.role !== "user" ||
+    assistant?.role !== "assistant" ||
+    previous?.role !== "user" ||
+    !Array.isArray(results.content) ||
+    !Array.isArray(assistant.content) ||
+    !Array.isArray(previous.content) ||
+    assistant.content.length + results.content.length < 20
+  )
+    return false;
+
+  const tail = safeRecord(results.content.at(-1));
+  const marker = safeRecord(tail?.cache_control);
+  const target = safeRecord(previous.content.at(-1));
+  if (
+    tail?.type !== "tool_result" ||
+    marker?.type !== "ephemeral" ||
+    marker.ttl !== undefined ||
+    (target?.type !== "text" && target?.type !== "tool_result")
+  )
+    return false;
+
+  // 仅使用空余的第四个断点，不介入自定义消息缓存策略或压缩请求。
+  const countMarkers = (blocks: unknown) =>
+    Array.isArray(blocks) ? blocks.filter((b) => safeRecord(b)?.cache_control).length : 0;
+  if (countMarkers(body.system) + countMarkers(body.tools) >= 3) return false;
+  let messageMarkers = 0;
+  for (const message of messages) {
+    messageMarkers += countMarkers(safeRecord(message)?.content);
+    if (messageMarkers > 1) return false;
+  }
+  target.cache_control = marker;
+  return true;
 }
 
 function restoreMemorySelectorMessageBoundaries(
