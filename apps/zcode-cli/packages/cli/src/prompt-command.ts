@@ -252,7 +252,7 @@ export const runPrompt = async (
       // alwaysAsk gate 在 -p 下**必然被拒**（"ZCode requested permissions to use …"）。
       // 这个最小 broker 只按工具名放行 CreateWorkflow，其余工具委托回同一个 deny
       // broker，语义逐字不变。详见 headless-workflow.ts 的注释。
-      permissionBroker: createHeadlessPermissionBroker(),
+      permissionBroker: createHeadlessPermissionBroker({ dontAsk: deps.dontAsk }),
       ...(providerEndpointRoutingPort ? { providerEndpointRoutingPort } : {}),
       providerRegistry: providerRegistryRuntime.runtime.registryService,
       configuredDefaultModelSelection: providerRegistryRuntime.configuredDefaultModelSelection,

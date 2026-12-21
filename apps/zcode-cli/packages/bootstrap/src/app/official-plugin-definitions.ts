@@ -547,6 +547,26 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
     // 与 package/manifest 和 SEA 的 0.5.1 对齐，避免继续使用旧版本缓存身份。
     version: "0.5.1",
   },
+  {
+    listing: {
+      author: { name: "Jesse Vincent", url: "https://github.com/obra" },
+      category: "productivity",
+      displayName: "Superpowers",
+      displayName_i18n: { "zh-CN": "Superpowers" },
+      description_i18n: {
+        "zh-CN": "覆盖头脑风暴、规划、TDD、系统化调试与多代理协作的工作流技能集。",
+      },
+    },
+    name: "superpowers",
+    requiredSeedPaths: ["skills/using-superpowers/SKILL.md", "hooks/hooks.json"],
+    rootCandidates: [
+      "packages/superpowers-plugin",
+      "../superpowers-plugin",
+      "../../superpowers-plugin",
+      "../../../superpowers-plugin",
+    ],
+    version: "5.1.0",
+  },
 ];
 
 // 在 official plugin 定义里标了 defaultEnabled: true 的, 拼成 `<name>@<marketplace>` 形式,

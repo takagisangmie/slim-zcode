@@ -1066,12 +1066,13 @@ function createMemoryFileSystem(
       };
     },
     async listDirectory(request) {
-      const prefix = `${request.path.replace(/\/+$/u, "")}/`;
+      const prefix = `${request.path.replaceAll("\\", "/").replace(/\/+$/u, "")}/`;
       const entries = Array.from(files.keys())
-        .filter((path) => path.startsWith(prefix))
-        .map((path) => ({
+        .map((path) => ({ path, normalized: path.replaceAll("\\", "/") }))
+        .filter(({ normalized }) => normalized.startsWith(prefix))
+        .map(({ path, normalized }) => ({
           kind: "file" as const,
-          name: path.slice(prefix.length),
+          name: normalized.slice(prefix.length),
           path,
         }));
       return {
@@ -1082,8 +1083,10 @@ function createMemoryFileSystem(
       };
     },
     async searchFiles(request): Promise<FileSystemSearchFilesResult> {
-      const prefix = `${request.path.replace(/\/+$/u, "")}/`;
-      const filesMatched = Array.from(files.keys()).filter((path) => path.startsWith(prefix));
+      const prefix = `${request.path.replaceAll("\\", "/").replace(/\/+$/u, "")}/`;
+      const filesMatched = Array.from(files.keys()).filter((path) =>
+        path.replaceAll("\\", "/").startsWith(prefix),
+      );
       return {
         path: request.path,
         pattern: request.pattern,

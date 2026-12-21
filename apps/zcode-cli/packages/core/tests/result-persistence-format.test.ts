@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { truncateMiddleForModel } from "../src/tool/result-persistence-format.js";
+import {
+  formatCompactPersistedOutputContent,
+  formatGenericPersistedOutputContent,
+  formatPersistedOutputEnvelope,
+  truncateMiddleForModel,
+} from "../src/tool/result-persistence-format.js";
 
 const HEAD_CHARS = 5_000;
 const TAIL_CHARS = 5_000;
@@ -52,5 +57,59 @@ describe("truncateMiddleForModel", () => {
     expect(result.endsWith(`] ...\n\n${"t".repeat(TAIL_CHARS - 1)}`)).toBe(true);
     const removed = text.length - (HEAD_CHARS - 1) - (TAIL_CHARS - 1);
     expect(result).toContain(`[${removed} characters truncated]`);
+  });
+});
+
+describe("formatPersistedOutputEnvelope (head + tail)", () => {
+  it("renders head + tail preview when content exceeds previewChars without splitting surrogates", () => {
+    const head = `${"H".repeat(999)}😀`;
+    const tail = `🎉${"T".repeat(999)}`;
+    const content = `${head}${"m".repeat(500)}${tail}`;
+
+    const formatted = formatCompactPersistedOutputContent({
+      content,
+      originalBytes: Buffer.byteLength(content, "utf8"),
+      persistedPath: "/artifacts/out.txt",
+    });
+
+    expect(LONE_SURROGATE.test(formatted)).toBe(false);
+    expect(formatted).toContain("<persisted-output>");
+    expect(formatted).toContain("Full output saved to: /artifacts/out.txt");
+    expect(formatted).toContain("Preview (head + tail, max 2KB):");
+    expect(formatted).toContain("characters omitted");
+    expect(formatted).toContain("</persisted-output>");
+  });
+
+  it("renders full preview when content fits within previewChars", () => {
+    const formatted = formatGenericPersistedOutputContent({
+      content: "short output",
+      originalBytes: 12,
+      persistedPath: "/artifacts/short.txt",
+    });
+
+    expect(formatted).toBe(
+      [
+        "<persisted-output>",
+        "Output too large (12 B). Full output saved to: /artifacts/short.txt",
+        "",
+        "Preview (12 B):",
+        "short output",
+        "</persisted-output>",
+      ].join("\n"),
+    );
+  });
+
+  it("formats envelope using custom byte formatter", () => {
+    const formatted = formatPersistedOutputEnvelope({
+      content: `${"a".repeat(1200)}\n${"b".repeat(1200)}`,
+      formatBytes: (bytes) => `fmt:${bytes}`,
+      originalBytes: 4096,
+      persistedPath: "/tmp/stdout.log",
+      previewChars: 2000,
+    });
+
+    expect(formatted).toContain("Output too large (fmt:4096). Full output saved to: /tmp/stdout.log");
+    expect(formatted).toContain("Preview (head + tail, max fmt:2000):");
+    expect(formatted).toContain("... [401 characters omitted] ...");
   });
 });

@@ -279,6 +279,9 @@ test("request security subpath bundles through its edition entry", async () => {
   );
 });
 
-test("CLI leaves system keyring native loading to the runtime", () => {
-  assert.ok(resolveBuildExternal().includes("@napi-rs/keyring"));
+test("CLI excludes removed keyring and playwright native dependencies from bundle externals", () => {
+  const externals = resolveBuildExternal();
+  assert.ok(externals.includes("koffi"));
+  assert.equal(externals.includes("@napi-rs/keyring"), false);
+  assert.equal(externals.includes("playwright-core"), false);
 });

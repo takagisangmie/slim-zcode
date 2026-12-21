@@ -222,9 +222,16 @@ export class EventReducer {
       // AI SDK v6 的 provider input 已经是 total input（含 cache read/write）；
       // 这里通过统一 helper 计算 context used，避免各处重复理解 cache breakdown。
       const contextUsed = getModelUsageContextTokens(payload.usage);
+      const contextWindow =
+        typeof payload.contextWindow === "number" &&
+        Number.isFinite(payload.contextWindow) &&
+        payload.contextWindow > 0
+          ? Math.floor(payload.contextWindow)
+          : undefined;
       return {
         ...p,
         ...(contextUsed !== undefined ? { contextUsed } : {}),
+        ...(contextWindow !== undefined ? { contextWindow } : {}),
         updatedAt: e.timestamp,
       };
     },

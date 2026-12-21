@@ -175,6 +175,28 @@ importers:
         specifier: ^4.1.5
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
+  apps/zcode-cli/packages/android-emulator-plugin:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.0.0
+        version: 2.0.0
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.5
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1))
+
   apps/zcode-cli/packages/bootstrap:
     dependencies:
       '@zcode/adapters':
@@ -328,6 +350,15 @@ importers:
         specifier: ^4.1.5
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
+  apps/zcode-cli/packages/design-plugin:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      vitest:
+        specifier: ^4.1.5
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
+
   apps/zcode-cli/packages/dynamic-workflow:
     dependencies:
       typescript:
@@ -364,11 +395,41 @@ importers:
         specifier: ^4.1.5
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@25.9.13)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@25.9.13)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
 
+  apps/zcode-cli/packages/ios-simulator-plugin:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.0.0
+        version: 2.0.0
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.5
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1))
+
+  apps/zcode-cli/packages/plugin-creator-plugin: {}
+
+  apps/zcode-cli/packages/restore-legacy-sessions-plugin: {}
+
   apps/zcode-cli/packages/shared-types:
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
+
+  apps/zcode-cli/packages/skill-creator-plugin: {}
+
+  apps/zcode-cli/packages/superpowers-plugin: {}
 
   apps/zcode-cli/packages/tui:
     dependencies:
@@ -409,6 +470,10 @@ importers:
       tsx:
         specifier: ^4.20.0
         version: 4.23.16
+
+  apps/zcode-cli/packages/visualize-plugin: {}
+
+  apps/zcode-cli/packages/zcode-guide-plugin: {}
 
   packages/model-option-map:
     devDependencies:
@@ -1112,6 +1177,10 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
+
+  '@modelcontextprotocol/server@2.0.0':
+    resolution: {integrity: sha512-YhHWdHfpFMQfd0prsEnxKeS3Qz3ytIGmsS0sth4KDjnacIT7hxk6hXHkJ9KysxlkvTM+WZAtQbbcUhdoP4Hvtw==}
+    engines: {node: '>=20'}
 
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
@@ -3656,6 +3725,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@modelcontextprotocol/server@2.0.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.0.0
+      zod: 4.6.5
+
   '@opentelemetry/api@1.10.0': {}
 
   '@oxc-project/types@0.163.0': {}
@@ -3970,6 +4044,14 @@ snapshots:
       '@vitest/utils': 4.1.12
       chai: 6.3.0
       tinyrainbow: 3.2.1
+
+  '@vitest/mocker@4.1.12(vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1))':
+    dependencies:
+      '@vitest/spy': 4.1.12
+      estree-walker: 3.0.3
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1)
 
   '@vitest/mocker@4.1.12(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
@@ -5370,6 +5452,21 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
 
+  vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1):
+    dependencies:
+      lightningcss: 1.33.0
+      picomatch: 4.0.7
+      postcss: 8.5.35
+      rolldown: 1.5.1
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@types/node': 24.19.5
+      esbuild: 0.25.12
+      fsevents: 2.3.3
+      napi-windows-process-start-time: 0.1.0
+      tsx: 4.23.16
+      yaml: 2.9.1
+
   vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
@@ -5414,6 +5511,35 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       tsx: 4.23.16
       yaml: 2.9.1
+
+  vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1)):
+    dependencies:
+      '@vitest/expect': 4.1.12
+      '@vitest/mocker': 4.1.12(vite@8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1))
+      '@vitest/pretty-format': 4.1.12
+      '@vitest/runner': 4.1.12
+      '@vitest/snapshot': 4.1.12
+      '@vitest/spy': 4.1.12
+      '@vitest/utils': 4.1.12
+      es-module-lexer: 2.3.2
+      expect-type: 1.4.0
+      magic-string: 0.30.21
+      obug: 2.2.1
+      pathe: 2.0.3
+      picomatch: 4.0.7
+      std-env: 4.3.0
+      tinybench: 2.9.0
+      tinyexec: 1.5.1
+      tinyglobby: 0.2.17
+      tinyrainbow: 3.2.1
+      vite: 8.4.4(@types/node@24.19.5)(esbuild@0.25.12)(tsx@4.23.16)(yaml@2.9.1)
+      why-is-node-running: 2.3.0
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      '@types/node': 24.19.5
+      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
+    transitivePeerDependencies:
+      - msw
 
   vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:

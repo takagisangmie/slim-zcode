@@ -20,13 +20,14 @@ Commands:
   sessions   List persisted sessions for the workspace
   commands   List custom slash commands (\`commands list\`)
   doctor     Inspect runtime and configuration assumptions
+  hooks      Inspect or trust workspace hooks (\`hooks trust status|review|grant|revoke\`)
   skills     List local skills (\`skills list\`)
   tui        Open the terminal UI
   version    Print the CLI version
 
 Options:
   -h, --help                   Show help
-  -v, --version                Show version (slim-zcode 4.2.0-slim.2)
+  -v, --version                Show version (slim-zcode 4.2.0-slim.4)
   -p, --print, --prompt <text> Run a single prompt headlessly (flag or positional/stdin)
   -provider, --provider <type> Provider protocol: anthropic, openai, or responses
   -m, --model <id>             Override model ID (or ANTHROPIC_MODEL / ZCODE_MODEL)
@@ -41,6 +42,9 @@ Options:
   --cwd <path>                 Run this command from the given directory
   --disallowed-tools <tools>   Remove tools for this run only
   --force-mcs                  Force mid-conversation system projection for Anthropic providers
+  --toolsearch-mode <mode>     ToolSearch mode: auto, native, local, or off (default: off)
+  --workflow-mode <mode>       Dynamic workflows: disabled, onDemand, or alwaysOn (default: disabled)
+  --target <text>              Run or set the session goal in headless mode
   --locale <locale>            UI locale: en-US, zh-CN, or auto
   --resume <sessionId|last>    Resume a persisted session (sess_... or last)
   -c, --continue               Resume the latest session for the current directory

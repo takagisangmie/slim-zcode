@@ -6,7 +6,12 @@ A trimmed, standalone **Node.js 24 Single Executable Application (SEA)** build o
 
 - **Zero telemetry & zero phone-home**: `@zcode/telemetry`, OTLP trace/metric exporters, device MID collection, `x-zcode-*` / `HTTP-Referer` tracking headers, remote CDN provider catalog sync, and `zcode.z.ai` endpoint hijacking are stripped at build/runtime.
 - **No commercial SaaS login walls**: OAuth browser login / subscription flows and commercial moderation boilerplate are removed. Bring your own API key for Anthropic, OpenAI, or OpenAI Responses endpoints.
-- **No Electron / web / desktop / Chromium bloat**: Desktop, web UI, server, Playwright/Browser-Use runtime, and native `@napi-rs/keyring` dependencies are dropped.
+- **No Electron / web / desktop / Chromium bloat**: Desktop, web UI, server, Playwright/Browser-Use Chromium runtime, CUA desktop GUI broker, Electron Office panel (`office-runtime`), SaaS cloud plugins (`image-search`, `zcode-site`), and native `@napi-rs/keyring` are excluded.
+- **Full local CLI / TUI / Multi-agent & Plugin parity preserved/restored**:
+  - Interactive OpenTUI terminal (`tui`), headless `-p`/`--print`, `v4`/`app-server` NDJSON protocol, MCP stdio/HTTP/SSE client & resources, 7 workspace/plugin hook events (`hooks trust`), checkpoints (`/rewind`, `/fork`), `/compact`, `/goal`, `/mode`, `/model`, `/effort`, `/resume`, `/skill`, `/workflow`, `/dwf`, `/expert`.
+  - **Multi-agent & Teamwork**: `Agent` / `Task`, `SendMessage`, `RespondToCoordinator`, cross-session control (`ListSessions`, `ReadSession`, `CreateSession`, `ForkSession`, `SendToSession`, `WaitSessions`, `InterruptSession`, `RenameSession`), and Dynamic Workflows (`--workflow-mode onDemand|alwaysOn`, `CreateWorkflow`..`FillWorkflowHole`) with bundled `dynamic-workflows` skill pack.
+  - **Built-in local skills & plugins**: `bundled-skills` (`dynamic-workflows`), `zcode-guide`, `skill-creator`, `plugin-creator`, `restore-legacy-sessions`, `design`, `visualize`, `superpowers`, `android-emulator`, and `ios-simulator`.
+  - **Bundled native search tools**: verified `ripgrep` (`rg`) + `ugrep` (+ `bfs` on POSIX) unpacked from SEA assets and added to subprocess `PATH` (`ZCODE_RG_BINARY`, `ZCODE_UGREP_BINARY`, `ZCODE_BFS_BINARY`), working on restricted `PATH` in both Git Bash and Windows `cmd.exe`.
 - **Larger defaults**:
   - Default context window: **`500000`** tokens (`--context-window`, `-context-window`, `ZCODE_CONTEXT_WINDOW`)
   - Default max output tokens: **`131072`** (128 KiB) (`--max-tokens`, `-max-tokens`, `ZCODE_MAX_TOKENS`)
@@ -17,7 +22,7 @@ A trimmed, standalone **Node.js 24 Single Executable Application (SEA)** build o
   - Anthropic ephemeral `cache_control` breakpoints
   - Head + tail tool output previews with isolated spill files outside the workspace (`~/.zcode/` or `os.tmpdir()`)
   - CRLF / LF and missing-EOF-newline preservation in `Edit`
-  - Permission modes, subprocess env sanitization, and log secret redaction
+  - Permission modes (`--permission-mode dont-ask` in both TUI & headless `-p`), Windows-normalized file-path permission rules (`/` vs `\` & drive-letter case), subprocess env sanitization, and log secret redaction
 
 ## Quick Start
 
@@ -51,9 +56,13 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `-output-format`, `--output-format <fmt>` | `text`, `json`, or `stream-json` | `text` |
 | `-c`, `--continue` | Resume latest workspace session | — |
 | `--resume <sessionId\|last>` | Resume a specific session or `last` | — |
+| `--workflow-mode <mode>` | Dynamic workflows (`disabled`, `onDemand`, `alwaysOn`) | `disabled` |
+| `--force-mcs` | Force mid-conversation system projection (Anthropic) | off |
 | `sessions` | List persisted sessions | — |
-| `v4` / `app-server` | Start JSON-RPC stdio server | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.2` | — |
+| `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
+| `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
+| `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.4` | — |
 
 ## Building from Source (Node.js 24 + pnpm)
 

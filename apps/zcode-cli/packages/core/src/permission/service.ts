@@ -20,7 +20,11 @@ import {
 } from "@zcode/contracts";
 import { OFFICIAL_CUA_PERMISSION_RULE_TOOL_NAME } from "@zcode/shared";
 import { resolvePlanModeTransitionPermission } from "./plan-mode-policy.js";
-import { webFetchRuleSubjects, wildcardToRegExp } from "./rule-matching.js";
+import {
+  normalizeWindowsPermissionFilePath,
+  webFetchRuleSubjects,
+  wildcardToRegExp,
+} from "./rule-matching.js";
 import { isPreapprovedWorkflowDraftWrite } from "./workflow-draft-path.js";
 import { applyPermissionUpdates } from "../tool/executor/permission-rules.js";
 import { isWebFetchPreapprovedUrl } from "../tool/webfetch-preapproved.js";
@@ -337,10 +341,12 @@ export class PermissionService {
     if (!this.matchesRuleScope(rule, context.toolName, capability)) return false;
     if (!rule.ruleContent) return true;
 
-    const subjects = this.ruleSubjects(context.input, context.toolName);
+    const subjects = this.ruleSubjectEntries(context.input, context.toolName);
     if (subjects.length === 0) return false;
 
-    return subjects.some((subject) => this.matchesRuleContent(subject, rule.ruleContent!));
+    return subjects.some((entry) =>
+      this.matchesRuleContent(entry.subject, rule.ruleContent!, { isFilePath: entry.isFilePath }),
+    );
   }
 
   private matchesRuleToolName(ruleToolName: string, contextToolName: string): boolean {
@@ -362,18 +368,35 @@ export class PermissionService {
     return this.matchesRuleToolName(rule.toolName, contextToolName);
   }
 
-  private ruleSubjects(input: unknown, toolName: string): string[] {
-    if (typeof input === "string") return [input];
+  private ruleSubjectEntries(
+    input: unknown,
+    toolName: string,
+  ): Array<{ subject: string; isFilePath: boolean }> {
+    if (typeof input === "string") {
+      return [
+        {
+          subject: input,
+          isFilePath:
+            toolName === "Read" ||
+            toolName === "Edit" ||
+            toolName === "Write" ||
+            toolName === "Glob" ||
+            toolName === "Grep",
+        },
+      ];
+    }
     if (!input || typeof input !== "object") return [];
 
     const record = input as Record<string, unknown>;
     if (toolName === "WebFetch" && typeof record.url === "string") {
-      return webFetchRuleSubjects(record.url);
+      return webFetchRuleSubjects(record.url).map((subject) => ({ subject, isFilePath: false }));
     }
 
     for (const key of ["command", "url", "file_path", "path", "pattern", "patch_text"]) {
       const value = record[key];
-      if (typeof value === "string") return [value];
+      if (typeof value === "string") {
+        return [{ subject: value, isFilePath: key === "file_path" || key === "path" }];
+      }
     }
 
     return [];
@@ -386,12 +409,25 @@ export class PermissionService {
     return typeof url === "string" && isWebFetchPreapprovedUrl(url);
   }
 
-  private matchesRuleContent(subject: string, ruleContent: string): boolean {
+  private matchesRuleContent(
+    subject: string,
+    ruleContent: string,
+    options: { isFilePath?: boolean } = {},
+  ): boolean {
     if (ruleContent.endsWith(":*")) {
       const prefix = ruleContent.slice(0, -2);
       return (
         subject === prefix || subject.startsWith(`${prefix} `) || subject.startsWith(`${prefix}\t`)
       );
+    }
+
+    if (options.isFilePath && process.platform === "win32") {
+      const normalizedSubject = normalizeWindowsPermissionFilePath(subject);
+      const normalizedRule = normalizeWindowsPermissionFilePath(ruleContent);
+      if (normalizedRule.includes("*")) {
+        return wildcardToRegExp(normalizedRule, { caseInsensitive: true }).test(normalizedSubject);
+      }
+      return normalizedSubject.toLowerCase() === normalizedRule.toLowerCase();
     }
 
     if (ruleContent.includes("*")) {

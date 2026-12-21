@@ -7,5 +7,6 @@ coverage/
 .zcode/
 .slim-zcode/
 bin/
+packages/desktop/bundled-tools/
 *.exe
 *.blob

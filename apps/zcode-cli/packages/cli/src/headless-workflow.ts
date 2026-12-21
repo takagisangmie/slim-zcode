@@ -28,18 +28,25 @@ import { readRuntimeFunction } from "./runtime-event-subscriber.js";
  * core 零改动，PermissionRequest hook 仍先于 broker 应答（`permission-flow.ts`
  * 的 `??` 短路），权限事件照常发射，run 内 actor 照旧继承会话的权限 profile。
  */
-export const createHeadlessPermissionBroker = (): NonNullable<
-  ZCodeAppOptions["permissionBroker"]
-> => {
+export const createHeadlessPermissionBroker = (
+  options: { dontAsk?: boolean } = {},
+): NonNullable<ZCodeAppOptions["permissionBroker"]> => {
   const denyBroker = createDenyPermissionBroker();
   return {
-    requestPermission: async (request, options) => {
+    requestPermission: async (request, requestOptions) => {
+      if (options.dontAsk) {
+        return {
+          decision: "deny",
+          reason: `Denied in dont-ask mode for ${request.toolName}`,
+          resolvedAt: new Date(),
+        };
+      }
       // AmendWorkflow 与 CreateWorkflow 同一道门、同一条例外。
       if (
         request.toolName !== CREATE_WORKFLOW_TOOL_NAME &&
         request.toolName !== AMEND_WORKFLOW_TOOL_NAME
       ) {
-        return await denyBroker.requestPermission(request, options);
+        return await denyBroker.requestPermission(request, requestOptions);
       }
       return {
         decision: "allow",

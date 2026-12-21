@@ -1549,3 +1549,65 @@ describe("PermissionService workflow owner rule", () => {
     ).toMatchObject({ decision: "deny", ruleId: "rule.project.deny" });
   });
 });
+
+describe("Windows file path rule matching", () => {
+  const editCapability = {
+    destructive: false,
+    needsApproval: true,
+    readOnly: false,
+    riskLevel: "medium" as const,
+    sideEffectScope: "workspace" as const,
+  };
+
+  it("matches forward-slash, mixed-slash, and case-differing Windows path rules for Edit, Write, and Read", () => {
+    if (process.platform !== "win32") return;
+    const service = new PermissionService();
+
+    const rules = {
+      version: 1 as const,
+      deny: [
+        { toolName: "Edit", ruleContent: "C:/repo/blocked/*" },
+        { toolName: "Read", ruleContent: "c:\\repo\\secrets/.env" },
+      ],
+    };
+
+    expect(
+      service.checkPermission(
+        {
+          input: { file_path: "c:\\repo\\blocked\\secret.txt", old_string: "a", new_string: "b" },
+          mode: "edit",
+          riskLevel: "medium",
+          toolName: "Edit",
+        },
+        editCapability,
+        rules,
+      ),
+    ).toMatchObject({ allowed: false, decision: "deny", ruleId: "rule.project.deny" });
+
+    expect(
+      service.checkPermission(
+        {
+          input: { file_path: "C:\\Repo\\Blocked\\New.txt", content: "x" },
+          mode: "edit",
+          riskLevel: "medium",
+          toolName: "Write",
+        },
+        editCapability,
+        rules,
+      ),
+    ).toMatchObject({ allowed: false, decision: "deny", ruleId: "rule.project.deny" });
+
+    expect(
+      service.checkPermission(
+        {
+          input: { file_path: "C:\\repo\\secrets\\.env" },
+          mode: "build",
+          riskLevel: "low",
+          toolName: "Read",
+        },
+        { destructive: false, needsApproval: false, readOnly: true, riskLevel: "low", sideEffectScope: "none" },
+        rules,
+      ),
+    ).toMatchObject({ allowed: false, decision: "deny", ruleId: "rule.project.deny" });
+  });
+});

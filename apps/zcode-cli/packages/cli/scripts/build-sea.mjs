@@ -21,6 +21,10 @@ import {
 } from "./sea-targets.mjs";
 import { removeWindowsAuthenticodeSignature } from "./windows-authenticode.mjs";
 import { collectSeaTuiAssets } from "./sea-tui-assets.mjs";
+import { collectSeaOfficialPluginAssets } from "./sea-official-plugin-assets.mjs";
+import { collectSeaBundledSkillAssets } from "./sea-bundled-skill-assets.mjs";
+import { collectSeaRuntimeToolAssets } from "./sea-runtime-tool-assets.mjs";
+import { prepareSeaRuntimeToolAssets } from "./sea-runtime-tool-prepare.mjs";
 import { collectSeaProviderConfigAssets } from "./sea-provider-config-assets.mjs";
 
 export {
@@ -140,11 +144,32 @@ const resolveNodeBinary = async ({ nodeBinaries, nodeVersion, target }) => {
 const prepareSeaBlob = async (target) => {
   const seaBlob = seaBlobForTarget(target);
   const seaConfig = seaConfigForTarget(target);
+  await prepareSeaRuntimeToolAssets({
+    root: repositoryRoot,
+    target,
+  });
   const { assets: tuiAssets, manifest: tuiManifest } = await collectSeaTuiAssets({
     root,
     stagingDirectory: seaAssetStagingForTarget(target),
     target,
   });
+  const { assets: pluginAssets, manifest: pluginManifest } = await collectSeaOfficialPluginAssets({
+    requireRuntime: true,
+    root,
+    stagingDirectory: seaAssetStagingForTarget(`${target}-official-plugins`),
+    target,
+  });
+  const { assets: bundledSkillAssets, manifest: bundledSkillManifest } =
+    await collectSeaBundledSkillAssets({
+      root,
+      stagingDirectory: seaAssetStagingForTarget(`${target}-bundled-skills`),
+    });
+  const { assets: runtimeToolAssets, manifest: runtimeToolManifest } =
+    await collectSeaRuntimeToolAssets({
+      root: repositoryRoot,
+      stagingDirectory: seaAssetStagingForTarget(`${target}-runtime-tools`),
+      target,
+    });
   const providerConfigAssets = await collectSeaProviderConfigAssets({ root: repositoryRoot });
 
   await writeFile(
@@ -153,6 +178,9 @@ const prepareSeaBlob = async (target) => {
       {
         assets: {
           ...tuiAssets,
+          ...pluginAssets,
+          ...bundledSkillAssets,
+          ...runtimeToolAssets,
           ...providerConfigAssets,
         },
         disableExperimentalSEAWarning: true,
@@ -167,7 +195,7 @@ const prepareSeaBlob = async (target) => {
   );
 
   console.log(
-    `[sea] generating SEA blob for ${target} with ${tuiManifest.files.length} TUI assets and builtin provider config`,
+    `[sea] generating SEA blob for ${target} with ${tuiManifest.files.length} TUI assets, ${pluginManifest.plugins.length} official plugins, ${bundledSkillManifest.files.length} bundled skill files, ${runtimeToolManifest.tools.length} runtime tools, and builtin provider config`,
   );
   run(process.execPath, ["--experimental-sea-config", seaConfig]);
   return seaBlob;

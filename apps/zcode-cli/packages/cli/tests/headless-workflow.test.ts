@@ -63,6 +63,15 @@ test("headless broker allows CreateWorkflow", async () => {
   assert.equal(result.decision, "allow");
 });
 
+test("headless broker denies CreateWorkflow and AmendWorkflow when dontAsk is true", async () => {
+  const broker = createHeadlessPermissionBroker({ dontAsk: true });
+  for (const toolName of ["CreateWorkflow", "AmendWorkflow", "Bash"]) {
+    const result = await broker.requestPermission(permissionRequest(toolName));
+    assert.equal(result.decision, "deny");
+    assert.match(result.reason ?? "", /dont-ask/i);
+  }
+});
+
 test("headless broker leaves every other tool at today's deny semantics", async () => {
   // 回归钉：旁路必须是按工具名的一个洞，不是一把开关。文案也钉住——它来自 core 的
   // deny broker，旁路只委托、不复写，所以这里的断言同时证明"没有第二份文案"。

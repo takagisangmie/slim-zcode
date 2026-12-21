@@ -1,3 +1,4 @@
+import { dirname, delimiter } from "node:path";
 import { STORAGE_MIGRATION_COMMAND } from "@zcode/shared/sqlite-migrations";
 import { ZCODE_PLUGIN_ID_ENV_KEY } from "@zcode/shared/mcp";
 import { interceptTuiStderr, isTuiInvocation } from "./tui-stderr.js";
@@ -62,8 +63,11 @@ async function main(): Promise<void> {
     : undefined;
 
   try {
-    if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage"))
-      Object.assign(process.env, await ensureSeaRuntimeTools());
+    if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage")) {
+      const runtimeToolEnv = await ensureSeaRuntimeTools();
+      Object.assign(process.env, runtimeToolEnv);
+      appendRuntimeToolDirsToPath(runtimeToolEnv);
+    }
     lifecycle?.signal.throwIfAborted();
     const context = {
       argv,
@@ -133,4 +137,31 @@ function normalizeProcessExitCode(exitCode: string | number | null | undefined):
 
 function waitForPendingWarnings(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
+}
+
+function appendRuntimeToolDirsToPath(runtimeToolEnv: Record<string, string | undefined>): void {
+  const dirs = Object.values(runtimeToolEnv)
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((binaryPath) => dirname(binaryPath));
+  if (dirs.length === 0) return;
+  const currentPath = process.env.PATH ?? "";
+  const existing = new Set(
+    currentPath
+      .split(delimiter)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0)
+      .map((entry) => (process.platform === "win32" ? entry.toLowerCase() : entry)),
+  );
+  const appended: string[] = [];
+  for (const dir of dirs) {
+    const key = process.platform === "win32" ? dir.toLowerCase() : dir;
+    if (existing.has(key)) continue;
+    existing.add(key);
+    appended.push(dir);
+  }
+  if (appended.length > 0) {
+    process.env.PATH = currentPath
+      ? `${currentPath}${delimiter}${appended.join(delimiter)}`
+      : appended.join(delimiter);
+  }
 }

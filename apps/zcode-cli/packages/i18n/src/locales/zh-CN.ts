@@ -20,13 +20,14 @@ export const zhCN: ZCodeCopy = {
   sessions   列出当前工作区的持久化会话
   commands   列出自定义 slash commands（\`commands list\`）
   doctor     检查运行时和配置状态
+  hooks      检查或授权工作区 hooks（\`hooks trust status|review|grant|revoke\`）
   skills     列出本地 skills（\`skills list\`）
   tui        打开终端 UI
   version    打印 CLI 版本
 
 选项:
   -h, --help                   显示帮助
-  -v, --version                显示版本 (slim-zcode 4.2.0-slim.2)
+  -v, --version                显示版本 (slim-zcode 4.2.0-slim.4)
   -p, --print, --prompt <text> 无头运行单次 prompt（支持布尔标志+位置参数或 stdin）
   -provider, --provider <type> Provider 协议：anthropic、openai 或 responses
   -m, --model <id>             覆盖模型 ID（或 ANTHROPIC_MODEL / ZCODE_MODEL）
@@ -41,6 +42,9 @@ export const zhCN: ZCodeCopy = {
   --cwd <path>                 从指定目录运行命令
   --disallowed-tools <tools>   本次运行移除指定工具
   --force-mcs                  对 Anthropic provider 强制启用 mid-conversation system 投影
+  --toolsearch-mode <mode>     ToolSearch 模式：auto、native、local 或 off（默认 off）
+  --workflow-mode <mode>       动态工作流：disabled、onDemand 或 alwaysOn（默认 disabled）
+  --target <text>              在 headless 模式运行或设置 session goal
   --locale <locale>            UI 语言：en-US、zh-CN 或 auto
   --resume <sessionId|last>    按 sessionId 或 last 恢复会话
   -c, --continue               恢复当前目录最近的 session

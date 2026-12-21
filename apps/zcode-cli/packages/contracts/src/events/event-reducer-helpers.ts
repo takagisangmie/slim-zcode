@@ -30,7 +30,7 @@ export const initialSessionProjection = {
   turnCount: 0,
   totalTokenCount: 0,
   contextUsed: 0,
-  contextWindow: 200000,
+  contextWindow: 500000,
   pendingPermissions: [] as PendingPermission[],
   pendingSteerInputs: [] as PendingSteerInputInfo[],
   activeToolCalls: [] as ActiveToolCall[],

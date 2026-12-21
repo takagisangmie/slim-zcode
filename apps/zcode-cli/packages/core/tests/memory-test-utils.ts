@@ -10,28 +10,48 @@ export class MemoryFileSystem implements FileSystemPort {
     private readonly fileMtimes: Readonly<Record<string, number>> = {},
   ) {}
 
+  private resolveFileKey(path: string): string {
+    if (this.files[path] !== undefined) return path;
+    const forward = path.replaceAll("\\", "/");
+    if (this.files[forward] !== undefined) return forward;
+    return path;
+  }
+
+  private resolveMtime(path: string): number | undefined {
+    if (this.fileMtimes[path] !== undefined) return this.fileMtimes[path];
+    return this.fileMtimes[path.replaceAll("\\", "/")];
+  }
+
+  private hasCreatedDirectory(path: string): boolean {
+    return (
+      this.createdDirectories.has(path) ||
+      this.createdDirectories.has(path.replaceAll("\\", "/"))
+    );
+  }
+
   async createDirectory(request: { path: string }) {
     this.createdDirectories.add(request.path);
     return { path: request.path };
   }
 
   async stat(request: { path: string }) {
-    if (this.createdDirectories.has(request.path)) {
+    if (this.hasCreatedDirectory(request.path)) {
       return { kind: "directory" as const, path: request.path, sizeBytes: 0 };
     }
-    const content = this.files[request.path];
+    const key = this.resolveFileKey(request.path);
+    const content = this.files[key];
     if (content === undefined) throw missingFile(request.path);
     return {
       kind: "file" as const,
       path: request.path,
       sizeBytes: Buffer.byteLength(content),
-      mtimeMs: this.fileMtimes[request.path],
+      mtimeMs: this.resolveMtime(request.path),
     };
   }
 
   async readTextFile(request: { path: string; encoding?: BufferEncoding; maxBytes?: number }) {
     this.readRequests.push({ maxBytes: request.maxBytes, path: request.path });
-    const content = this.files[request.path];
+    const content = this.files[this.resolveFileKey(request.path)];
     if (content === undefined) throw missingFile(request.path);
     const sizeBytes = Buffer.byteLength(content, "utf8");
     const maxBytes = request.maxBytes ?? sizeBytes;
@@ -49,7 +69,7 @@ export class MemoryFileSystem implements FileSystemPort {
 
   async readBinaryFile(request: { path: string; maxBytes?: number }) {
     this.readRequests.push({ maxBytes: request.maxBytes, path: request.path });
-    const content = this.files[request.path];
+    const content = this.files[this.resolveFileKey(request.path)];
     if (content === undefined) throw missingFile(request.path);
     const buffer = Buffer.from(content, "utf8");
     if (request.maxBytes !== undefined && buffer.byteLength > request.maxBytes) {
@@ -75,7 +95,7 @@ export class MemoryFileSystem implements FileSystemPort {
     maxBytes?: number;
   }) {
     this.readRequests.push({ maxBytes: request.maxBytes, path: request.path });
-    const content = this.files[request.path];
+    const content = this.files[this.resolveFileKey(request.path)];
     if (content === undefined) throw missingFile(request.path);
     const sizeBytes = Buffer.byteLength(content, "utf8");
     if (request.maxBytes !== undefined && sizeBytes > request.maxBytes) {

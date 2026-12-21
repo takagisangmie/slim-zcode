@@ -6,7 +6,12 @@
 
 - **零遥测、零静默外连**：移除 `@zcode/telemetry`、OTLP trace/metrics 导出、设备 MID 采集、`x-zcode-*` / `HTTP-Referer` 追踪头、远端 CDN 模型配置同步，以及 `zcode.z.ai` 网关劫持。
 - **零商业账号登录墙**：移除 OAuth 浏览器登录、Coding Plan 权益墙与商业内容合规套话；支持直接通过 API Key 连接 Anthropic、OpenAI 与 Responses 兼容端点。
-- **移除桌面 / Web / Electron / Chromium 膨胀**：剔除 desktop、web、server、Playwright/Browser-Use 以及原生 `@napi-rs/keyring` 依赖。
+- **移除桌面 / Web / Electron / Chromium 膨胀**：剔除 desktop、web、server、Playwright/Browser-Use、桌面 CUA 代理、Electron Office 侧栏查看器（`office-runtime`）、Z.ai 云端插件（`image-search`、`zcode-site`）与原生 `@napi-rs/keyring`。
+- **完整保留并恢复本地 CLI / TUI / 多代理与插件能力**：
+  - 交互式 OpenTUI 终端（`tui`）、`-p`/`--print` 无头模式、`v4`/`app-server` NDJSON 协议、MCP（stdio/HTTP/SSE 客户端与资源）、7 类 Hook 事件（`hooks trust`）、检查点回溯（`/rewind`、`/fork`）、`/compact`、`/goal`、`/mode`、`/model`、`/effort`、`/resume`、`/skill`、`/workflow`、`/dwf`、`/expert`。
+  - **多代理协同 / Teamwork**：`Agent` / `Task`、`SendMessage`、`RespondToCoordinator`、跨会话协同工具（`ListSessions`、`ReadSession`、`CreateSession`、`ForkSession`、`SendToSession`、`WaitSessions`、`InterruptSession`、`RenameSession`），以及动态工作流编排（`--workflow-mode onDemand|alwaysOn`、`CreateWorkflow`..`FillWorkflowHole` 与内置 `dynamic-workflows` 技能包）。
+  - **内置本地技能与官方插件**：内置 `bundled-skills`（`dynamic-workflows`）及 9 个纯本地非 SaaS 官方插件（`zcode-guide`、`skill-creator`、`plugin-creator`、`restore-legacy-sessions`、`design`、`visualize`、`superpowers`、`android-emulator`、`ios-simulator`）。
+  - **内置原生搜索工具链**：从 SEA 资产解包经校验的 `ripgrep`（`rg`）与 `ugrep`（POSIX 含 `bfs`）并注入子进程 `PATH`（`ZCODE_RG_BINARY`、`ZCODE_UGREP_BINARY`、`ZCODE_BFS_BINARY`），在受限 `PATH` 下的 Git Bash 与 Windows `cmd.exe` 中均可直接搜索。
 - **高额度默认参数**：
   - 默认上下文窗口：**`500000`** tokens（`--context-window` / `-context-window` / `ZCODE_CONTEXT_WINDOW`）
   - 默认最大输出 tokens：**`131072`**（128 KiB）（`--max-tokens` / `-max-tokens` / `ZCODE_MAX_TOKENS`）
@@ -17,7 +22,7 @@
   - Anthropic `cache_control` ephemeral 断点缓存
   - 工具大输出头尾（head + tail）预览，完整输出隔离溢写到工作区外（`~/.zcode/` 或 `os.tmpdir()`），不污染项目 `git status`
   - `Edit` 工具严格保留 CRLF/LF 与无末尾换行（no-EOF-newline）
-  - 权限模式、子进程环境变量净化与日志敏感字段脱敏
+  - 权限模式（`--permission-mode dont-ask` 同时覆盖 TUI 与 `-p` 无头模式）、Windows 文件路径权限规则兼容（`/` 与 `\` 及盘符大小写归一化）、子进程环境变量净化与日志敏感字段脱敏
 
 ## 快速上手
 
@@ -51,9 +56,13 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `-output-format`, `--output-format <fmt>` | `text`、`json` 或 `stream-json` | `text` |
 | `-c`, `--continue` | 恢复当前工作区最近一次会话 | — |
 | `--resume <sessionId\|last>` | 按会话 ID 或 `last` 恢复会话 | — |
+| `--workflow-mode <mode>` | 动态工作流模式（`disabled`、`onDemand`、`alwaysOn`） | `disabled` |
+| `--force-mcs` | 强制开启 Anthropic 对话中段 system 投影 | 关闭 |
 | `sessions` | 列出当前工作区持久化会话 | — |
-| `v4` / `app-server` | 启动 JSON-RPC stdio 服务 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.2` | — |
+| `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
+| `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
+| `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.4` | — |
 
 ## 从源码构建（Node.js 24 + pnpm）
 

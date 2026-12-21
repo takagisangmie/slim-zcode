@@ -1005,12 +1005,14 @@ function createMemoryFileSystem(initial: Record<string, string>): MemoryFileSyst
       return { path: request.path, removed };
     },
     async listDirectory(request) {
-      const prefix = `${request.path.replace(/\/+$/u, "")}/`;
+      const normalizedRequest = request.path.replaceAll("\\", "/").replace(/\/+$/u, "");
+      const prefix = `${normalizedRequest}/`;
       const entries = Array.from(files.keys())
-        .filter((path) => path.startsWith(prefix))
-        .map((path) => ({
+        .map((path) => ({ path, normalized: path.replaceAll("\\", "/") }))
+        .filter(({ normalized }) => normalized.startsWith(prefix))
+        .map(({ path, normalized }) => ({
           kind: "file" as const,
-          name: path.slice(prefix.length),
+          name: normalized.slice(prefix.length),
           path,
         }));
       return { durationMs: 0, entries, numEntries: entries.length, path: request.path };
