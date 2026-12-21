@@ -692,6 +692,9 @@ describe("createAnthropicCompatFetch", () => {
           index: 5,
           delta: { type: "text_delta", text: "The image says 您尚未登录." },
         }),
+        sseFrame("content_block_stop", { type: "content_block_stop", index: 5 }),
+        sseFrame("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" } }),
+        sseFrame("message_stop", { type: "message_stop" }),
       ]),
     );
 

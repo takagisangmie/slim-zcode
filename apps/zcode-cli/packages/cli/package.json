@@ -1,6 +1,6 @@
 {
   "name": "@zcode/cli",
-  "version": "4.2.0-slim.5",
+  "version": "4.2.0-slim.6",
   "private": true,
   "description": "Main CLI application for zcode",
   "bin": {

@@ -248,6 +248,7 @@ function isUnsignedThinkingBlock(value: unknown): boolean {
 }
 
 interface AnthropicStreamCompatState {
+  messageOpen: boolean;
   pendingThinkingSignatures: Map<number, string>;
   suppressedIndexes: Set<number>;
   providerTools: ProviderBuiltinToolStreamRewriter;
@@ -257,6 +258,7 @@ function createAnthropicStreamCompatTransform(): TransformStream<Uint8Array, Uin
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   const state: AnthropicStreamCompatState = {
+    messageOpen: false,
     pendingThinkingSignatures: new Map(),
     suppressedIndexes: new Set(),
     providerTools: new ProviderBuiltinToolStreamRewriter(),
@@ -273,6 +275,12 @@ function createAnthropicStreamCompatTransform(): TransformStream<Uint8Array, Uin
       pending = emitCompleteFrames(pending, controller, encoder, state);
       if (pending.length > 0) {
         rewriteAndEmitFrame({ frame: pending, separator: "" }, controller, encoder, state);
+      }
+      // 代理可能正常关闭 HTTP 连接却截断 SSE。不能把残缺的工具参数当成成功的空回复。
+      if (state.messageOpen) {
+        throw Object.assign(new Error("Anthropic stream ended before the message completed."), {
+          code: "ERR_STREAM_PREMATURE_CLOSE",
+        });
       }
       for (const held of state.providerTools.finish()) {
         emitFrame(held.frame, held.separator, controller, encoder, state);
@@ -309,6 +317,13 @@ function rewriteAndEmitFrame(
 ): void {
   const data = readSseData(input.frame);
   const parsed = data === undefined || data === "[DONE]" ? undefined : safeParseRecord(data);
+  if (parsed?.type === "message_start") state.messageOpen = true;
+  if (
+    parsed?.type === "message_stop" ||
+    (parsed?.type === "message_delta" && safeRecord(parsed.delta)?.stop_reason) ||
+    data === "[DONE]"
+  )
+    state.messageOpen = false;
   for (const output of state.providerTools.push(input, parsed)) {
     emitFrame(output.frame, output.separator, controller, encoder, state);
   }

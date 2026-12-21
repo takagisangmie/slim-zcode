@@ -1013,7 +1013,7 @@ function emitProviderBusinessSseFrame(
   responseHeaders: Record<string, string>,
   markFailed: () => void,
 ): boolean {
-  const failure = detectProviderBusinessSseFrameFailure(frame);
+  const failure = detectProviderBusinessSseFrameFailure(frame, options.providerKind);
   if (failure) {
     // 部分 OpenAI-compatible provider 只在 HTTP 200 SSE error frame 中报告业务错误；
     // 同时保留原始响应头，保证限流场景的 retry-after 能进入后续重试退避。
@@ -1128,7 +1128,23 @@ function providerSseFrameHasContent(frame: string, kind: AiSdkProviderKind): boo
   );
 }
 
-function detectProviderBusinessSseFrameFailure(frame: string):
+// Anthropic 在 HTTP 200 的流内用 error.type 表达失败。保留实际 responseStatus，
+// 仅用等价状态进入既有分类和退避路径，具体业务码仍优先。
+const ANTHROPIC_STREAM_ERROR_STATUS = new Map<string, number>([
+  ["api_error", 500],
+  ["internal_error", 500],
+  ["server_error", 500],
+  ["overloaded_error", 529],
+  ["rate_limit_error", 429],
+  ["invalid_request_error", 400],
+  ["authentication_error", 401],
+  ["permission_error", 403],
+]);
+
+function detectProviderBusinessSseFrameFailure(
+  frame: string,
+  kind: AiSdkProviderKind,
+):
   | {
       providerCode?: ProviderCode;
       providerMessage?: string;
@@ -1156,11 +1172,14 @@ function detectProviderBusinessSseFrameFailure(frame: string):
     };
   }
 
-  if (sse.event?.toLowerCase() !== "error") {
+  if (sse.event?.toLowerCase() !== "error" && !(kind === "anthropic" && body.type === "error")) {
     return undefined;
   }
 
   const errorRecord = asRecord(body.error);
+  const errorType =
+    kind === "anthropic" && typeof errorRecord?.type === "string" ? errorRecord.type : undefined;
+  const streamStatus = errorType ? ANTHROPIC_STREAM_ERROR_STATUS.get(errorType) : undefined;
   const providerCode =
     toProviderCode(body.providerCode) ??
     toProviderCode(errorRecord?.providerCode) ??
@@ -1168,14 +1187,15 @@ function detectProviderBusinessSseFrameFailure(frame: string):
     toProviderCode(errorRecord?.error_code) ??
     // 包装码不能覆盖真实 providerCode。
     toProviderCode(body.code) ??
-    toProviderCode(errorRecord?.code);
+    toProviderCode(errorRecord?.code) ??
+    (streamStatus !== undefined ? errorType : undefined);
 
   return {
     providerCode,
     providerMessage: readProviderMessage(body),
     providerRequestId: readProviderRequestId(body),
     responseBodySummary: summarizeProviderBusinessBody(body),
-    statusCode: providerCodeToStatusCode(providerCode),
+    statusCode: providerCodeToStatusCode(providerCode) ?? streamStatus,
   };
 }
 
