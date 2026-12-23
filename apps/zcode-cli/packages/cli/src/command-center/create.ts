@@ -346,7 +346,7 @@ export function createCommandCenter(deps: CommandCenterDeps): TuiSubmitPrompt {
       if (
         command.name === "resume" &&
         command.args.length === 0 &&
-        command.rawName === "resume" &&
+        (command.rawName === "resume" || command.rawName === "sessions") &&
         deps.listSessions
       ) {
         return {

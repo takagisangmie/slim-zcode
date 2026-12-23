@@ -13,6 +13,7 @@ import type {
 import type { TuiOptions, TuiSubmitPromptResult } from "./types.js";
 
 export function useSubmitValue(input: {
+  onExit: (code: number) => void;
   activeTurnId?: TurnId;
   applyResult: (result: TuiSubmitPromptResult, preserveTurnState?: boolean) => void;
   applySessionEvent: (event: SessionEvent) => void;
@@ -39,6 +40,11 @@ export function useSubmitValue(input: {
   return React.useCallback(
     async (submittedValue: string, options: SubmitValueOptions = {}) => {
       const text = input.resolveSubmittedText(submittedValue).trim();
+      if (text === "/exit" || text === "/quit") {
+        input.turnRef.current?.abort();
+        input.onExit(0);
+        return;
+      }
       const modelSelection = input.resolveSubmittedModel?.(submittedValue);
       if (!text) {
         input.setStatus(input.emptyPromptStatus);

@@ -13,6 +13,7 @@ import { installCliProcessErrorBoundary } from "./process-errors.js";
 import { installProtocolStderrBoundary } from "./protocol-stderr.js";
 import { createProtocolProcessLifecycle } from "./protocol-lifecycle.js";
 import { isProtocolServerInvocation } from "./arguments.js";
+import { setupWindowsConsole } from "./windows-console.js";
 
 void main();
 
@@ -63,6 +64,9 @@ async function main(): Promise<void> {
     : undefined;
 
   try {
+    if (process.platform === "win32" && !isProtocol && !isPluginHostInvocation(argv)) {
+      await setupWindowsConsole(isTui);
+    }
     if (argv[0] !== STORAGE_MIGRATION_COMMAND && !argv.includes("--prepare-storage")) {
       const runtimeToolEnv = await ensureSeaRuntimeTools();
       Object.assign(process.env, runtimeToolEnv);

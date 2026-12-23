@@ -148,7 +148,7 @@ export function parseSlashCommand(input: string): SlashCommand | null {
     };
   }
 
-  if (rawName === "resume" || rawName === "continue") {
+  if (rawName === "resume" || rawName === "continue" || rawName === "sessions") {
     return {
       args,
       name: "resume",

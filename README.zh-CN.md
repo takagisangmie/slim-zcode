@@ -62,15 +62,21 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.6` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.7` | — |
+
+## Windows 控制台
+
+直接运行 `slim-zcode` 即可，无需先执行 `chcp`。交互界面和单次命令会将所连接的 Windows 控制台临时切换为 UTF-8，正常退出时恢复原始代码页和控制台模式。为兼容 ConPTY，交互界面默认使用主屏幕，可能清空当前可见区域。输入 `/sessions` 可选择已有会话，输入 `/exit` 或连按两次 Ctrl+C 可退出。
 
 ## 从源码构建（Node.js 24 + pnpm）
+
+Windows x64 SEA 构建还需要 x64 C 编译器，可用开发者 PowerShell 中的 MSVC 或 MinGW-w64 GCC。在默认代码页为 936 且装有 Git 和 Python 3.11 以上版本的 Windows 上，可用 `python -B scripts/verify-windows-console.py bin/slim-zcode.exe` 在隔离的 ConPTY 中连接本地模拟 Anthropic SSE 服务，验证交互流程。
 
 ```bash
 pnpm install
 pnpm run typecheck
 pnpm run build
-pnpm --filter @zcode/cli exec node scripts/build-sea.mjs --target win-x64 --out ./bin/slim-zcode.exe
+pnpm --filter @zcode/cli exec node scripts/build-sea.mjs --target win-x64 --out ../../../../bin/slim-zcode.exe
 ```
 
 ## 开源许可

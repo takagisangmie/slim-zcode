@@ -66,7 +66,8 @@ const ensureSeaTuiRuntime = async (sea: SeaModule): Promise<string> => {
     recursive: true,
   });
 
-  for (const file of manifest.files) {
+  const directories = new Map<string, Promise<string | undefined>>();
+  const extract = async (file: SeaTuiRuntimeFile) => {
     const asset = sea.getRawAsset(`${assetPrefix}${file.path}`);
     const bytes = Buffer.from(asset);
     const actualHash = createHash("sha256").update(bytes).digest("hex");
@@ -75,11 +76,19 @@ const ensureSeaTuiRuntime = async (sea: SeaModule): Promise<string> => {
     }
 
     const outputPath = join(temporaryDirectory, file.path);
-    await mkdir(dirname(outputPath), {
-      recursive: true,
-    });
+    const dir = dirname(outputPath);
+    let ready = directories.get(dir);
+    if (!ready) {
+      ready = mkdir(dir, { recursive: true });
+      directories.set(dir, ready);
+    }
+    await ready;
     await writeFile(outputPath, bytes);
-    await chmod(outputPath, file.mode ?? modeForPath(file.path));
+    if (process.platform !== "win32") await chmod(outputPath, file.mode ?? modeForPath(file.path));
+  };
+  // Limit concurrent file handles and buffer copies during cold extraction.
+  for (let i = 0; i < manifest.files.length; i += 16) {
+    await Promise.all(manifest.files.slice(i, i + 16).map(extract));
   }
 
   await writeFile(markerPathForDirectory(temporaryDirectory), JSON.stringify(manifest, null, 2));

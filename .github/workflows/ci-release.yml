@@ -40,6 +40,14 @@ jobs:
         run: pnpm install --frozen-lockfile || pnpm install
       - name: Typecheck and build workspace
         run: pnpm run typecheck && pnpm run build
+      - name: Set up x64 MSVC for the Windows SEA addon
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Verify Windows SEA native imports and renamed host
+        if: runner.os == 'Windows'
+        run: pnpm --filter @zcode/cli exec node --test tests/unsafe-pointer-win-sea.test.mjs
       - name: Run core & adapter offline tests
         run: |
           pnpm --filter @zcode/contracts exec vitest run tests

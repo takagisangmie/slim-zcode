@@ -62,15 +62,21 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.6` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.7` | — |
+
+## Windows console
+
+Run `slim-zcode` directly. Interactive and one-shot commands temporarily use UTF-8 on an attached Windows console and restore the previous code pages and modes on normal exit. There is no need to run `chcp`. The TUI uses the main screen by default for ConPTY compatibility, so it can clear the visible pane. Use `/sessions` to select a saved session and `/exit` or double Ctrl+C to leave.
 
 ## Building from Source (Node.js 24 + pnpm)
+
+Windows x64 SEA builds also require an x64 C compiler such as MSVC in a Developer PowerShell or MinGW-w64 GCC. On Windows with a default CP936 console, Git and Python 3.11+, run `python -B scripts/verify-windows-console.py bin/slim-zcode.exe` for an isolated ConPTY test with a local Anthropic SSE mock.
 
 ```bash
 pnpm install
 pnpm run typecheck
 pnpm run build
-pnpm --filter @zcode/cli exec node scripts/build-sea.mjs --target win-x64 --out ./bin/slim-zcode.exe
+pnpm --filter @zcode/cli exec node scripts/build-sea.mjs --target win-x64 --out ../../../../bin/slim-zcode.exe
 ```
 
 ## License

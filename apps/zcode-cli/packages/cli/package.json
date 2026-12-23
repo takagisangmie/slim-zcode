@@ -1,6 +1,6 @@
 {
   "name": "@zcode/cli",
-  "version": "4.2.0-slim.6",
+  "version": "4.2.0-slim.7",
   "private": true,
   "description": "Main CLI application for zcode",
   "bin": {
@@ -36,6 +36,7 @@
     "@zcode/shared": "workspace:*",
     "@zcode/shared-types": "workspace:*",
     "@zcode/tui": "workspace:*",
-    "dotenv": "^17.4.2"
+    "dotenv": "^17.4.2",
+    "koffi": "2.15.6"
   }
 }

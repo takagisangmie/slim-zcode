@@ -1,6 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { join, posix, relative, resolve, sep } from "node:path";
+import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { targetParts } from "./sea-targets.mjs";
 import {
@@ -38,6 +39,9 @@ export const collectSeaTuiAssets = async ({ root, stagingDirectory, target }) =>
     recursive: true,
   });
 
+  const unsafePointerWinOverride =
+    target === "win-x64" ? await buildSeaSafeWinUnsafePointer(stagingDirectory) : undefined;
+
   for (const { packageDirectory, packageName, assetPackagePath } of packageEntries) {
     const packageFiles = await collectPackageFiles({
       assetPackagePath,
@@ -45,6 +49,7 @@ export const collectSeaTuiAssets = async ({ root, stagingDirectory, target }) =>
       packageName,
       target,
       workspacePackageDirectories,
+      unsafePointerWinOverride,
     });
 
     const staged = await stageSeaPackageAssets({
@@ -57,6 +62,9 @@ export const collectSeaTuiAssets = async ({ root, stagingDirectory, target }) =>
     files.push(...staged.files);
   }
 
+  if (unsafePointerWinOverride && !Object.values(assets).includes(unsafePointerWinOverride)) {
+    throw new Error("Windows SEA is missing its replacement unsafe-pointer addon");
+  }
   files.sort((left, right) => left.path.localeCompare(right.path));
   const manifestHash = createHash("sha256")
     .update(JSON.stringify(files.map(({ path, sha256 }) => [path, sha256])))
@@ -231,6 +239,7 @@ const collectPackageFiles = async ({
   packageName,
   target,
   workspacePackageDirectories,
+  unsafePointerWinOverride,
 }) => {
   const files = [];
   const packageRoot = workspacePackageDirectories.get(packageName) ?? packageDirectory;
@@ -248,13 +257,61 @@ const collectPackageFiles = async ({
       continue;
     }
 
+    const effectiveSourcePath =
+      packageName === "unsafe-pointer" &&
+      unsafePointerWinOverride &&
+      unsafePointerNativePathsForTarget(target).has(relativePath)
+        ? unsafePointerWinOverride
+        : sourcePath;
+
     files.push({
       assetPath: posix.join(assetPackagePath, toPosixPath(relativePath)),
-      sourcePath,
+      sourcePath: effectiveSourcePath,
     });
   }
 
   return files;
+};
+
+const buildSeaSafeWinUnsafePointer = async (stagingDirectory) => {
+  const cSource = resolve(import.meta.dirname, "unsafe-pointer-win-sea.c");
+  const outPath = resolve(dirname(stagingDirectory), "unsafe-pointer-win-x64-sea.node");
+  await mkdir(dirname(outPath), { recursive: true });
+
+  const attempts = [
+    ["cl", ["/nologo", "/std:c11", "/O2", "/MT", "/LD", cSource, "/link", `/OUT:${outPath}`]],
+    ["gcc", ["-O2", "-shared", "-static-libgcc", "-s", "-o", outPath, cSource]],
+    [
+      "C:\\msys64\\ucrt64\\bin\\gcc.exe",
+      ["-O2", "-shared", "-static-libgcc", "-s", "-o", outPath, cSource],
+    ],
+    [
+      "C:\\msys64\\mingw64\\bin\\gcc.exe",
+      ["-O2", "-shared", "-static-libgcc", "-s", "-o", outPath, cSource],
+    ],
+    ["clang", ["-O2", "-shared", "-o", outPath, cSource]],
+  ];
+
+  const errors = [];
+  for (const [compiler, args] of attempts) {
+    const res = spawnSync(compiler, args, {
+      cwd: dirname(outPath),
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    if (!res.error && res.status === 0 && existsSync(outPath)) {
+      return outPath;
+    }
+    errors.push(
+      `${compiler}: ${res.error?.message ?? (res.stderr || res.stdout || `exit ${res.status}`).trim()}`,
+    );
+  }
+
+  throw new Error(
+    `Failed to compile SEA-safe Windows unsafe-pointer addon (${cSource}). ` +
+      `Upstream unsafe-pointer.node statically imports NODE.EXE and crashes renamed SEA binaries with 0xC0000005. ` +
+      `Compiler attempts: ${errors.join(" | ")}`,
+  );
 };
 
 async function* walkFiles(directory) {
@@ -284,6 +341,13 @@ const shouldIncludePackageFile = ({
   workspacePackageDirectories,
 }) => {
   if (relativePath.endsWith(".map")) return false;
+  // Avoid extracting thousands of type-only and test files on first launch.
+  if (
+    target === "win-x64" &&
+    (/\.d\.[cm]?ts$/.test(relativePath) ||
+      (packageName === "zod" && relativePath.startsWith(`src${sep}`)))
+  )
+    return false;
 
   if (workspacePackageDirectories.has(packageName)) {
     // Workspace runtime packages resolve in dev via pnpm links, so SEA must copy
