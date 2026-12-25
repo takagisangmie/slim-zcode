@@ -155,12 +155,21 @@ export function resolveDirectProviderConfig(
   }
 }
 
+function parseImageOverride(value: string | undefined): boolean | undefined {
+  if (value === undefined) return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (["true", "1", "yes"].includes(normalized)) return true;
+  if (["false", "0", "no"].includes(normalized)) return false;
+  throw new Error("ZCODE_SUPPORTS_IMAGE must be true/1/yes or false/0/no.");
+}
+
 export function applyDirectProviderConfigOverlay(
   snapshot: ProviderConfigSnapshot,
   env: Readonly<Record<string, string | undefined>>,
 ): ProviderConfigSnapshot {
   const direct = resolveDirectProviderConfig(env);
   const limits = resolveDirectRuntimeLimits(env);
+  const supportsImage = parseImageOverride(env.ZCODE_SUPPORTS_IMAGE);
 
   let personalProviders = snapshot.personalProviders;
   if (direct) {
@@ -202,16 +211,17 @@ export function applyDirectProviderConfigOverlay(
   }
 
   let zcodeBuiltinModelRules = snapshot.zcodeBuiltinModelRules;
-  if (limits.contextWindowExplicit || limits.maxOutputTokensExplicit) {
+  if (limits.contextWindowExplicit || limits.maxOutputTokensExplicit || supportsImage !== undefined) {
     const extraRules = [
       ...zcodeBuiltinModelRules.rules(),
       {
         type: "model" as const,
         modelMatch: ".*",
         config: ModelConfig.fromData({
-          ...(limits.contextWindowExplicit
-            ? { properties: { contextWindow: limits.contextWindow } }
-            : {}),
+          properties: {
+            ...(limits.contextWindowExplicit ? { contextWindow: limits.contextWindow } : {}),
+            ...(supportsImage !== undefined ? { inputFormat: { supportsImage } } : {}),
+          },
           ...(limits.maxOutputTokensExplicit
             ? { optionSpecs: { maxOutputTokens: { max: limits.maxOutputTokens } } }
             : {}),
@@ -227,7 +237,7 @@ export function applyDirectProviderConfigOverlay(
 
   return Object.freeze({
     ...snapshot,
-    revision: JSON.stringify([snapshot.revision, direct?.providerId, direct?.modelId, limits.contextWindow, limits.maxOutputTokens]),
+    revision: JSON.stringify([snapshot.revision, direct?.providerId, direct?.modelId, limits.contextWindow, limits.maxOutputTokens, supportsImage]),
     personalProviders,
     zcodeBuiltinModelRules,
   });

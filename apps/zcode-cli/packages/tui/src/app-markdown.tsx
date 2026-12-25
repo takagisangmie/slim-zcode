@@ -1,9 +1,38 @@
-import { baseComponents } from "@mbears/opentui-react";
+import { MarkdownRenderable } from "@mbears/opentui-core";
+import { baseComponents, extend } from "@mbears/opentui-react";
 import React from "react";
 import { createMarkdownSyntaxStyle } from "./app-markdown-theme.js";
 import { activeTuiTheme } from "./theme/index.js";
 
 type MarkdownRenderMode = "markdown" | "code" | "plain";
+
+// The transcript only culls whole messages. A report can have dozens of
+// code/table children, each with its own hit grid and table framebuffer.
+// Keep OpenTUI's original tree and layout for selection, highlighting and
+// wrapping. Only prune the paint list after the initial/streaming layout.
+class ReportMarkdown extends MarkdownRenderable {
+  private painted = false;
+
+  protected override _hasVisibleChildFilter(): boolean {
+    const ready = this.painted;
+    this.painted = !this.streaming;
+    return ready && this.painted && this.getChildrenCount() > 3;
+  }
+
+  protected override _getVisibleChildren(): number[] {
+    const visible: number[] = [];
+    for (const child of this._childrenInZIndexOrder) {
+      if (child.isDestroyed) continue;
+      const y = child.screenY;
+      if (!child.height || (y < this._ctx.height && y + child.height > 0)) {
+        visible.push(child.num);
+      }
+    }
+    return visible;
+  }
+}
+
+if (process.platform === "win32") extend({ reportMarkdown: ReportMarkdown });
 
 type MarkdownTextProps = {
   backgroundColor?: string;
@@ -42,7 +71,7 @@ export function MarkdownText({
   const syntaxStyle = createMarkdownSyntaxStyle(theme);
   if (mode === "markdown") {
     if (syntaxStyle) {
-      return h("markdown", {
+      return h(process.platform === "win32" && content.length >= 1024 ? "reportMarkdown" : "markdown", {
         conceal: true,
         content,
         streaming,

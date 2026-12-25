@@ -7,7 +7,13 @@ import * as sea from "node:sea";
 import type * as Koffi from "koffi";
 
 // Avoid loading thousands of OpenTUI assets for one-shot CLI invocations.
-async function loadConsoleFfi(): Promise<Pick<typeof Koffi, "load">> {
+let consoleFfi: Promise<Pick<typeof Koffi, "load">> | undefined;
+
+export function loadConsoleFfi(): Promise<Pick<typeof Koffi, "load">> {
+  return (consoleFfi ??= loadNativeLibrary());
+}
+
+async function loadNativeLibrary(): Promise<Pick<typeof Koffi, "load">> {
   if (!sea.isSea()) return (await import("koffi")).default;
   const bytes = Buffer.from(
     sea.getRawAsset(
@@ -44,10 +50,10 @@ export async function setupWindowsConsole(tui: boolean): Promise<void> {
   if (!process.stdin.isTTY && !process.stdout.isTTY && !process.stderr.isTTY) return;
   if (tui) {
     // ConPTY can display Kitty's APC query as literal text. Leaving OpenTUI's
-    // alternate screen can also disconnect the parent console (ERROR_PIPE_NOT_CONNECTED)
-    // before exit handlers can restore its modes. Respect explicit terminal overrides.
+    // alternate screen on legacy conhost can disconnect the parent console.
+    // Windows Terminal has its own scrollback. Isolate the TUI from it.
     process.env.OPENTUI_GRAPHICS ??= "false";
-    process.env.OTUI_USE_ALTERNATE_SCREEN ??= "false";
+    process.env.OTUI_USE_ALTERNATE_SCREEN ??= process.env.WT_SESSION ? "true" : "false";
   }
   const ffi = await loadConsoleFfi();
   const kernel = ffi.load("kernel32.dll");

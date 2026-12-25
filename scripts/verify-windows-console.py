@@ -19,6 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root = Path(__file__).resolve().parents[1]
 kernel = ct.WinDLL("kernel32", use_last_error=True)
+# Optional Windows Terminal side-by-side ConPTY. Windows 10's inbox host
+# can swallow SGR mouse reports even when VT input is enabled.
+conpty_path = os.environ.get("ZCODE_QA_CONPTY_DLL")
+conpty = ct.WinDLL(str(Path(conpty_path).resolve()), use_last_error=True) if conpty_path else kernel
 kernel.GetStdHandle.restype = wt.HANDLE
 kernel.CreateJobObjectW.restype = wt.HANDLE
 
@@ -82,7 +86,8 @@ class Console:
         reader, self.stdin = win.CreatePipe(None, 0)
         self.stdout, writer = win.CreatePipe(None, 0)
         self.hpc = wt.HANDLE()
-        hr = kernel.CreatePseudoConsole(124 | (38 << 16), wt.HANDLE(reader), wt.HANDLE(writer), 0, ct.byref(self.hpc))
+        width = int(env.get("QA_WIDTH", 124))
+        hr = conpty.CreatePseudoConsole(width | (38 << 16), wt.HANDLE(reader), wt.HANDLE(writer), 0, ct.byref(self.hpc))
         if hr:
             raise OSError(f"CreatePseudoConsole failed {hr:#x}")
         win.CloseHandle(reader)
@@ -159,7 +164,7 @@ class Console:
     def close(self):
         if self.active():
             kernel.TerminateJobObject(self.job, 1)
-        kernel.ClosePseudoConsole(self.hpc)
+        conpty.ClosePseudoConsole(self.hpc)
         self.reader.join(3)
         for handle in (self.stdin, self.stdout, self.process, self.job.value):
             win.CloseHandle(handle)
@@ -172,10 +177,25 @@ class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         requests.append(req)
-        print("SSE", len(requests), req.get("model"), flush=True)
+        session_ids.append(self.headers.get_all("x-session-id") or [])
+        assert not any(k.lower().startswith("x-zcode-") for k in self.headers)
+        assert not req.get("metadata", {}).get("user_id")
         last = req["messages"][-1]["content"]
+        print("HTTP", len(requests), session_ids[-1], "stream", req.get("stream"),
+              "tools", len(req.get("tools", [])), flush=True)
         tool = None
+        if not req.get("stream"):
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(dict(
+                id="msg_title", type="message", role="assistant", model=req["model"],
+                content=[dict(type="text", text="Fresh conversation")], stop_reason="end_turn",
+                usage=dict(input_tokens=10, output_tokens=2))).encode())
+            return
         reply = "Hello 你好 世界 SUCCESS" + str(len(requests))
+        if "after reset" in str(last) and req.get("tools"):
+            reply = "Hello RESET_OK"
         if "READ_SAMPLE" in str(last) and "tool_result" not in str(last) and "<summary>" not in str(last):
             tool = ("Read", {"file_path": str(work / "sample.txt")})
         if "WRITE_SAMPLE" in str(last) and "tool_result" not in str(last) and "<summary>" not in str(last):
@@ -210,7 +230,7 @@ def last_content(index):
 
 def interactive(c):
     start = time.monotonic()
-    c.expect("No MCP servers configured", timeout=300)
+    c.expect("MCP servers configured", timeout=300)
     print("ready in %.2fs" % (time.monotonic() - start), flush=True)
     assert all(ch in text(c.data) for ch in "█─╭")
     c.enter("hello", "SUCCESS1")
@@ -237,21 +257,39 @@ def interactive(c):
     assert "tool_result" in str(last_content(7)) and target.read_text().strip() == "allowed"
     print("Read, denied Write and Allow once verified", flush=True)
     c.enter("/help", "Use /help")
+    if conpty_path:
+        # The modern host forwards real SGR to the unmodified executable.
+        # Scroll back to the first reply and return to the help text.
+        start = len(c.data)
+        c.send("\x1b[<64;18;15M"*24)
+        c.expect("SUCCESS1", start, timeout=10)
+        start = len(c.data)
+        c.send("\x1b[<65;18;15M"*24)
+        c.expect("Use /help", start, timeout=10)
+        print("Raw SGR back to first reply and down to help verified", flush=True)
     c.enter("/model", "Model switched to anthropic/claude-sonnet-4-6")
     c.enter("/mode", "Mode switched to plan")
     c.enter("/mode build", "Mode switched to build")
     assert len(requests) == 8
     c.enter("/compact", "Compacted")
     assert len(requests) == 9 and "<summary>" in str(last_content(8))
+    assert all(ids == session_ids[0] for ids in session_ids)
     c.enter("/sessions", "Select a session to resume")
     c.send("\x1b")
     time.sleep(0.7)
+    c.enter("/clear", "Started new session")
+    c.enter("after reset", "RESET_OK")
+    # An auxiliary title call may accompany the first turn. Both must use the
+    # fresh session and only the main turn exposes the agent tool set.
+    assert sum(bool(req.get("tools")) for req in requests[9:]) == 1
+    assert session_ids[9] != session_ids[0]
+    assert all(ids == session_ids[9] for ids in session_ids[9:]), session_ids
     c.enter("/exit")
-    assert len(requests) == 9
 
 
 def run(command, name):
     requests.clear()
+    session_ids.clear()
     state = scratch / (name + ".jsonl")
     env["QA_STATE"] = str(state)
     c = Console(command, env, work)
@@ -259,7 +297,7 @@ def run(command, name):
         if name == "tui":
             interactive(c)
         elif name == "ctrl-c":
-            c.expect("No MCP servers configured", timeout=100)
+            c.expect("MCP servers configured", timeout=100)
             c.send("\x03")
             c.expect("again to exit")
             c.send("\x03")
@@ -271,12 +309,20 @@ def run(command, name):
         assert any(s[:2] == [65001, 65001] and s[3] & 4 for s in log[:-1])
         assert log[-2] == log[0]
         assert log[-1] == {"exit": 0, "attached": 1} and c.active() == 0
-        assert all(r["stream"] for r in requests)
+        assert all(r.get("stream") or (name == "tui" and i >= 9 and not r.get("tools"))
+                   for i, r in enumerate(requests))
+        assert all(len(ids) == 1 and re.fullmatch(r"[0-9a-f-]{36}", ids[0]) for ids in session_ids)
         output = text(c.data)
         for bad in ("鈻", "鈹", "Gi=31337", "�", "Unhandled", "Unknown command:", "Turn execution failed", "https://zcode.z.ai"):
             assert bad not in output, bad
         if name in ("tui", "ctrl-c"):
             assert re.findall(rb"\x1b\[\?25[hl]", c.data)[-1] == b"\x1b[?25h"
+            modes = re.findall(rb"\x1b\[\?1049([hl])", c.data)
+            print(name, "alternate transitions", modes, flush=True)
+            if env.get("WT_SESSION"):
+                assert b"h" in modes and modes[-1] == b"l", modes
+            else:
+                assert b"h" not in modes, modes
         elif name == "doctor":
             assert "zcode doctor" in output and "platform: win32/x64" in output
             assert "sea: " + ("no" if command[-2].endswith(".cjs") else "yes") in output
@@ -291,6 +337,7 @@ def run(command, name):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     requests = []
+    session_ids = []
     server = ThreadingHTTPServer(("127.0.0.1", 0), Mock)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (root / "bin").mkdir(exist_ok=True)
@@ -301,6 +348,8 @@ if __name__ == "__main__":
     keep = {"PATH", "SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR", "PROGRAMFILES",
             "PROGRAMFILES(X86)", "OS", "PROCESSOR_ARCHITECTURE"}
     env = {k: v for k, v in os.environ.items() if k.upper() in keep}
+    if os.environ.get("WT_SESSION") == "test":
+        env["WT_SESSION"] = "test"
     for k in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "TMPDIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
         env[k] = str(scratch)
     env.update(ZCODE_PROVIDER="anthropic", ZCODE_MODEL="claude-sonnet-4-6", ZCODE_API_KEY="local-only",

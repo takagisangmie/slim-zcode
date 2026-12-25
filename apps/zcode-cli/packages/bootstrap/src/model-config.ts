@@ -46,7 +46,7 @@ export function buildCliZCodeSourceHeaders(
 ): Record<string, string> {
   const appVersion = resolveAppVersionForHeaders(env, options);
   return {
-    "User-Agent": `slim-zcode/${appVersion ?? "4.2.0-slim.7"}`,
+    "User-Agent": `slim-zcode/${appVersion ?? "4.2.0-slim.12"}`,
   };
 }
 

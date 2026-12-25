@@ -13,6 +13,7 @@ const scratch = await mkdtemp(join(bin, "sse-probe-"));
 const work = join(scratch, "work");
 const model = "deepseek/deepseek-v4.1-flash";
 const requests = [];
+const sessionIds = new Set();
 const sequence = [
   "429",
   "502",
@@ -66,6 +67,9 @@ async function respond(req, res) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const request = JSON.parse(Buffer.concat(chunks));
+  sessionIds.add(req.headers["x-session-id"]);
+  assert.ok(!Object.keys(req.headers).some(name => name.startsWith("x-zcode-")));
+  assert.equal(request.metadata?.user_id, undefined);
   const step = sequence[requests.length];
   requests.push(request);
   console.log(requests.length, step, "stream =", request.stream);
@@ -194,6 +198,8 @@ try {
   console.log("exit_code =", code);
   assert.equal(code, 0, stderr || stdout.slice(-900));
   assert.equal(requests.length, sequence.length);
+  assert.equal(sessionIds.size, 1);
+  assert.match([...sessionIds][0], /^[a-f0-9-]{36}$/);
   assert.ok(requests.every((r) => r.stream === true));
   for (const r of requests.slice(1, -1)) assert.deepEqual(r.messages, requests[0].messages);
   const blocks = requests.at(-1).messages.flatMap((m) => m.content);

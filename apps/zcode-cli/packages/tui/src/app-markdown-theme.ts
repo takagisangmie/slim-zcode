@@ -52,9 +52,17 @@ export function markdownSyntaxRules(theme: TuiThemeTokens): ThemeTokenStyle[] {
   ];
 }
 
+// A native SyntaxStyle is immutable here. Replacing it on every delta also
+// invalidates OpenTUI's cached highlighting for unchanged blocks.
+const syntaxStyles = new WeakMap<TuiThemeTokens, SyntaxStyle>();
+
 export function createMarkdownSyntaxStyle(theme: TuiThemeTokens): SyntaxStyle | undefined {
+  const cached = syntaxStyles.get(theme);
+  if (cached) return cached;
   try {
-    return SyntaxStyle.fromTheme(markdownSyntaxRules(theme));
+    const style = SyntaxStyle.fromTheme(markdownSyntaxRules(theme));
+    syntaxStyles.set(theme, style);
+    return style;
   } catch {
     return undefined;
   }

@@ -9,6 +9,7 @@ import {
 } from "./app-components.js";
 import { SelectionPanel } from "./app-selection-panel.js";
 import { ContentPane } from "./app-transcript-components.js";
+import { getActiveTuiThemeMode } from "./theme/index.js";
 import { FileMentionPanel } from "./app-file-mention-panel.js";
 import type { FileMentionState } from "./app-file-mentions.js";
 import { EffortSuggestionPanel } from "./app-effort-suggestion-panel.js";
@@ -42,6 +43,8 @@ import type { TuiEffortOption, TuiModeOption, TuiOptions } from "./types.js";
 import type { TuiWorkflowCard } from "./app-workflow-mirror.js";
 import type { SubagentItem, SubagentsController } from "./app-subagents.js";
 import { SubagentView } from "./app-subagent-view.js";
+
+const Transcript = React.memo(ContentPane);
 
 const h = React.createElement as (
   type: React.ElementType | string,
@@ -110,7 +113,7 @@ export function AppView(props: {
   const mcpStatus = useMcpSidebarStatus(
     props.loginRequired ? undefined : props.options.listMcpServers,
   );
-  const transcriptMessages = props.liveModelText
+  const transcriptMessages = React.useMemo(() => props.liveModelText
     ? [
         ...props.messages,
         {
@@ -119,7 +122,7 @@ export function AppView(props: {
           streaming: true,
         },
       ]
-    : props.messages;
+    : props.messages, [props.messages, props.liveModelText]);
 
   // 旧的测试入口和嵌入式调用不会传 queuedInputs；默认空队列，避免队列面板在无数据时打断焦点交互。
   const queuedInputs = props.queuedInputs ?? [];
@@ -179,9 +182,10 @@ export function AppView(props: {
         visible: !readOnly,
         style: { flexDirection: "column", flexGrow: 1, minHeight: 0 },
       },
-      h(ContentPane, {
+      h(Transcript, {
+        themeMode: getActiveTuiThemeMode(),
         id: "main-transcript",
-        animateEmptyLogo: !props.options.noColor,
+        animateEmptyLogo: process.platform !== "win32" && !props.options.noColor,
         copy: props.copy,
         focused: false,
         messages: transcriptMessages,

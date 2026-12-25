@@ -1,4 +1,5 @@
 const MODEL_AUTH_HEADER_NAMES = new Set(["authorization", "x-api-key"]);
+export const MODEL_SESSION_HEADER = "x-session-id";
 export const MODEL_QUERY_SOURCE_HEADER = "x-zcode-query-source";
 /** 会话能力标签（docs/design/v2/model/session-features-header.md）。 */
 export const MODEL_SESSION_FEATURES_HEADER = "x-zcode-session-features";
@@ -6,6 +7,15 @@ export const MODEL_SESSION_FEATURES_HEADER = "x-zcode-session-features";
 export const MODEL_ANOMALY_GUARD_HEADER = "x-zcode-anomaly-guard";
 /** 只能由调用上下文生成的归因头：provider 静态值和 SDK 默认值一律剔除，缺失时也不回退。 */
 const MODEL_CONTEXT_OWNED_HEADER_NAMES = new Set([
+  MODEL_SESSION_HEADER,
+  "x-query-id",
+  "x-request-id",
+  "x-device-mid",
+  "devicemid",
+  "http-referer",
+  "x-title",
+  "x-openrouter-title",
+  "x-openrouter-categories",
   MODEL_QUERY_SOURCE_HEADER,
   MODEL_SESSION_FEATURES_HEADER,
   MODEL_ANOMALY_GUARD_HEADER,
@@ -16,9 +26,11 @@ export function withoutContextOwnedModelHeaders(
   headers: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(headers ?? {}).filter(
-      ([name]) => !MODEL_CONTEXT_OWNED_HEADER_NAMES.has(name.toLowerCase()),
-    ),
+    Object.entries(headers ?? {}).filter(([name]) => {
+      const key = name.toLowerCase();
+      return !MODEL_CONTEXT_OWNED_HEADER_NAMES.has(key) &&
+        (!key.startsWith("x-zcode-") || key === "x-zcode-authorization");
+    }),
   );
 }
 

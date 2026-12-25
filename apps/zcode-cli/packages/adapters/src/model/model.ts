@@ -1,9 +1,11 @@
 import {
+  createUnsupportedModelInputMediaText,
   ModelErrorCode,
   ModelFailureReason,
   ModelProtocolError,
   type Model,
   type ModelEvent,
+  type ModelMessageContentBlock,
   type ModelOptionSpecs,
   type ModelOptions,
   type ModelProperties,
@@ -83,11 +85,24 @@ class ExecutableModel implements Model {
   }
 
   private prepareRequest(request: ModelRequest): ModelExecutionRequest {
-    validateRequestProperties(this.properties, request);
+    // Historical user/tool attachments must remain available to vision models.
+    // Only project this invocation, including direct and compaction callers.
+    const messages = this.properties.inputFormat.supportsImage === false
+      ? request.messages.map((message) => {
+          if (!Array.isArray(message.content) || !message.content.some(isImage)) return message;
+          return {
+            ...message,
+            content: message.content.map((block) => isImage(block)
+              ? { type: "text" as const, text: createUnsupportedModelInputMediaText(block, "image input") }
+              : block),
+          };
+        })
+      : request.messages;
+    validateRequestProperties(this.properties, { ...request, messages });
     const requestOptions = request.options ?? {};
     return {
       toolSearchEnabled: request.toolSearchEnabled,
-      messages: request.messages,
+      messages,
       tools: request.tools,
       responseJsonSchema: request.responseJsonSchema,
       abortSignal: request.abortSignal,
@@ -96,6 +111,11 @@ class ExecutableModel implements Model {
       },
     };
   }
+}
+
+function isImage(block: ModelMessageContentBlock): boolean {
+  return block.type === "image" ||
+    (block.type === "file" && /^image\//i.test(block.mediaType) && !!block.dataUrl && !block.text);
 }
 
 function freezeOptionSpecs(specs: ModelOptionSpecs): ModelOptionSpecs {
@@ -168,9 +188,6 @@ function validateRequestProperties(properties: ModelProperties, request: ModelRe
   for (const message of request.messages) {
     if (!Array.isArray(message.content)) continue;
     for (const block of message.content) {
-      if (block.type === "image" && !properties.inputFormat.supportsImage) {
-        throw invalidRequest("Model does not support image input");
-      }
       if (
         block.type === "file" &&
         block.mediaType.toLowerCase() === "application/pdf" &&

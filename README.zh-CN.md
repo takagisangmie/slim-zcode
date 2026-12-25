@@ -47,6 +47,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `-p`, `--print`, `--prompt <text>` | 无头执行单条提示词（支持传值、位置参数或 stdin） | — |
 | `-provider`, `--provider <type>` | 协议类型：`anthropic`、`openai` 或 `responses` | 自动 / `anthropic` |
 | `-m`, `--model <id>` | 覆盖模型 ID | `ANTHROPIC_MODEL` / `ZCODE_MODEL` |
+| 仅环境变量 | 覆盖图片输入能力，可设为 `true`、`1`、`yes` 或 `false`、`0`、`no` | `ZCODE_SUPPORTS_IMAGE` |
 | `-base-url`, `--base-url <url>` | 覆盖 Base URL | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` |
 | `-api-key`, `--api-key <key>` | 覆盖 API Key | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` |
 | `-mode`, `--permission-mode <mode>` | `bypass`\|`default`\|`plan`\|`accept-edits`\|`dont-ask`（或 `yolo`\|`build`\|`plan`\|`edit`\|`guarded`） | `-p` 默认 `bypass` (`yolo`) |
@@ -62,11 +63,31 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.7` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.12` | — |
+
+## 会话标识
+
+直连 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses 时，仅使用 `x-session-id` 作为会话标识。服务商可据此关联同一会话中的请求，包括工具调用、重试、上下文压缩和 `--resume` 恢复后的请求。新建会话或执行 `/clear` 会更换标识。独立调用 SDK 时，如未提供有效会话标识，每个模型绑定会使用各自的随机 UUID。请求头的值限定为 1 至 256 个可打印 ASCII 字符。设备标识、Anthropic 用户元数据和 ZCode 追踪头仍保持禁用。
+
+在 Windows 上运行 `node scripts/probe-session-id.mjs`，可通过本地 HTTP 模拟服务验证三个协议的请求头。
+
+## 图片输入
+
+除 `deepseek-vl*` 外，DeepSeek 模型默认只接收文本。对其他纯文本模型，可设 `ZCODE_SUPPORTS_IMAGE=false` 禁止发送图片，恢复会话和压缩上下文时也有效。其他模型首次请求可能收到原图。若服务商将含图请求判为无效（400/422），程序会将图片替换为文字提示并重试一次。重试成功后，同一进程内相同服务商、地址和模型会继续使用文字提示。已保存的附件保持原样。
 
 ## Windows 控制台
 
-直接运行 `slim-zcode` 即可，无需先执行 `chcp`。交互界面和单次命令会将所连接的 Windows 控制台临时切换为 UTF-8，正常退出时恢复原始代码页和控制台模式。为兼容 ConPTY，交互界面默认使用主屏幕，可能清空当前可见区域。输入 `/sessions` 可选择已有会话，输入 `/exit` 或连按两次 Ctrl+C 可退出。
+Windows 下直接将选区以 Unicode 写入剪贴板。剪贴板忙时，备用 PowerShell 命令明确按 UTF-8 读取输入，在 CP936 环境中也能正确复制中文。安装工作区依赖后，在 Windows 上运行 `python -B scripts/verify-windows-clipboard.py` 可验证两种路径，测试不会覆盖桌面剪贴板。
+
+长篇 Markdown 报告保留原生表格和选区。Windows 界面跳过屏幕外的内容块，x64 独立版还会合并相邻宽字符之间重复的颜色和光标指令。运行 `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe wheel zones check-zones`，可对比 Bash 输出、单篇及三篇各 325 行的中文表格报告。
+
+在对话区内，鼠标滚轮单次移动 3 行，快速连续滚动逐步加速至每次 6 行。Windows x64 独立版通过终端滚动区域复用相同行，只重绘变化的单元格，包括侧栏和滚动条。Page Up 和 Page Down 每次翻一屏，保留一行重叠。输入框为空时，Home 和 End 跳至对话开头或结尾，有草稿时保留原来的文本编辑功能。
+
+运行 `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe wheel` 可测试长对话。部分 Windows 10 自带控制台会吞掉滚轮事件，此时将 `ZCODE_QA_CONPTY_DLL` 指向可信的 Windows Terminal `conpty.dll` 完整路径，并确保同目录有配套的 `OpenConsole.exe`。该设置仅供测试脚本使用。
+
+Windows 欢迎页使用静态标志，保留点击、拖选和滚动，关闭全程鼠标移动跟踪。流式文本和推理内容按最长 33 毫秒的窗口合并显示，遇到工具或完成事件时立即刷新。安装 Python 3.11+、`psutil` 和 Git 后，可在 CP936 控制台运行 `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe` 进行本机性能对比。
+
+直接运行 `slim-zcode` 即可，无需先执行 `chcp`。交互界面和单次命令会将所连接的 Windows 控制台临时切换为 UTF-8，正常退出时恢复原始代码页和控制台模式。存在 `WT_SESSION` 时，交互界面默认使用备用屏幕，与 Windows Terminal 的历史滚动区分开。旧控制台默认使用主屏幕。设置 `OTUI_USE_ALTERNATE_SCREEN=true` 或 `false` 可手动覆盖。输入 `/sessions` 可选择已有会话，输入 `/exit` 或连按两次 Ctrl+C 可退出。
 
 ## 从源码构建（Node.js 24 + pnpm）
 

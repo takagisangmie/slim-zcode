@@ -1,6 +1,7 @@
 import type { KeyEvent } from "@mbears/opentui-core";
 import type { TuiWorkflowExpansionControls } from "./app-workflow-controller.js";
-import { useKeyboard } from "@mbears/opentui-react";
+import { useKeyboard, useRenderer } from "@mbears/opentui-react";
+import { handleTranscriptNavigation } from "./app-transcript-scroll.js";
 import { useCallback, useRef } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { handleApprovalKey } from "./app-approval.js";
@@ -132,6 +133,7 @@ export function useTuiKeyboardControls({
 }: UseTuiKeyboardControlsOptions): void {
   const ctrlCExitGuardRef = useRef<CtrlCExitGuard>(createCtrlCExitGuard());
   const sidebarShortcutRef = useRef<SidebarShortcutState>(createSidebarShortcutState());
+  const renderer = useRenderer();
 
   useKeyboard(
     useCallback(
@@ -330,6 +332,11 @@ export function useTuiKeyboardControls({
           return;
         }
 
+        if (process.platform === "win32" && handleTranscriptNavigation(renderer.root, key, draftValue)) {
+          consumeKey(key);
+          return;
+        }
+
         if (
           key.name === "up" &&
           shouldHandleInputHistoryNavigation({ draftValue, inputHistoryActive })
@@ -376,6 +383,7 @@ export function useTuiKeyboardControls({
         }
       },
       [
+        renderer,
         readOnlyView,
         abortControllerRef,
         approvalQueue,

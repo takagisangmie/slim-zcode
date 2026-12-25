@@ -443,9 +443,13 @@ static napi_value unsafeCountNonNullBytes(napi_env env, napi_callback_info info)
   return result;
 }
 
+#include "windows-vt-output.h"
+
 __declspec(dllexport) napi_value napi_register_module_v1(napi_env env, napi_value exports) {
   if (!resolve_napi_symbols()) return NULL;
   napi_property_descriptor descriptors[] = {
+    { "startConsoleOutput", NULL, startConsoleOutput, NULL, NULL, NULL, napi_default, NULL },
+    { "stopConsoleOutput", NULL, stopConsoleOutput, NULL, NULL, NULL, napi_default, NULL },
     { "unsafePointerOf", NULL, unsafePointerOf, NULL, NULL, NULL, napi_default, NULL },
     { "unsafeBigIntPointerOf", NULL, unsafeBigIntPointerOf, NULL, NULL, NULL, napi_default, NULL },
     { "unsafeArrayBufferAt", NULL, unsafeArrayBufferAt, NULL, NULL, NULL, napi_default, NULL },

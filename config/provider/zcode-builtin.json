@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": 1,
+  "revision": 2,
   "config": {
     "providerConfigRules": {
       "templateRules": [
@@ -118,6 +118,19 @@
               "reasoningLevel": {
                 "values": ["disabled", "enabled", "low", "medium", "high"],
                 "map": "{}"
+              }
+            }
+          }
+        },
+        {
+          "modelMatch": "(?:.+/)?deepseek(?:-(?!vl)[^/]*)?",
+          "config": {
+            "properties": {
+              "inputFormat": {
+                "supportsImage": false,
+                "supportsPdf": false,
+                "supportsVideo": false,
+                "supportsAudio": false
               }
             }
           }

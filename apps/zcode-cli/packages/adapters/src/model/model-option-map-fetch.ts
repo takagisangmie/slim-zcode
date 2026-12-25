@@ -3,11 +3,13 @@ import type {
   JsonObject,
   ModelOptionValues,
 } from "@zcode/model-option-map";
+import type { ModelMediaRecovery } from "./media-recovery.js";
 
 type ProviderFetch = typeof globalThis.fetch;
 
 export interface RawRequestBodyCapture {
   body?: JsonObject;
+  mediaRecovery?: ModelMediaRecovery;
 }
 
 export function createModelOptionMapFetch(input: {

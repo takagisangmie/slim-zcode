@@ -22,6 +22,7 @@ import {
   type ImageProcessorPort,
   type ModelMessageContent,
 } from "@zcode/contracts";
+import { createTestRuntimeModel } from "./test-runtime-model.js";
 import { PermissionService, defaultPermissionConfig } from "../src/permission/service.js";
 import { createToolExecutor } from "../src/tool/executor.js";
 import {
@@ -50,6 +51,25 @@ afterEach(async () => {
 });
 
 describe("Read model-result harness", () => {
+  it.each([["shot.png", "image/png"], ["shot.jpg", "image/jpeg"]])(
+    "only stats %s when the active model is text-only",
+    async (name, mediaType) => {
+      const file = join(tmpDir, name);
+      const fs = createMemoryFileSystem({ [file]: "pixels" });
+      fs.readBinaryFile = async () => { throw new Error("unexpected image read"); };
+      const model = createTestRuntimeModel({
+        inputFormat: { supportsImage: false },
+        generateText: async () => { throw new Error("unexpected model call"); },
+      });
+      const result = await readForModel({ file_path: file }, { ...contextWith(fs), model });
+      expect(result.output).toMatchObject({ type: "text", bytesRead: 0, sizeBytes: 6 });
+      expect(result.modelContent).toContain(name);
+      expect(result.modelContent).toContain(mediaType);
+      expect(result.modelContent).toContain("does not support image input");
+      expect(result.modelContent).not.toContain("pixels");
+    },
+  );
+
   it("returns video bytes as one provider-visible video block", async () => {
     const file = join(tmpDir, "demo.mp4");
     const fs = createMemoryFileSystem({

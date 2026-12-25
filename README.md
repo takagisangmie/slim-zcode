@@ -47,6 +47,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `-p`, `--print`, `--prompt <text>` | Headless prompt execution (flag value, positional arg, or stdin) | — |
 | `-provider`, `--provider <type>` | `anthropic`, `openai`, or `responses` | auto / `anthropic` |
 | `-m`, `--model <id>` | Model ID override | `ANTHROPIC_MODEL` / `ZCODE_MODEL` |
+| Environment only | Override image input with `true`, `1`, `yes` or `false`, `0`, `no` | `ZCODE_SUPPORTS_IMAGE` |
 | `-base-url`, `--base-url <url>` | Provider base URL override | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` |
 | `-api-key`, `--api-key <key>` | Direct API key override | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` |
 | `-mode`, `--permission-mode <mode>` | `bypass`\|`default`\|`plan`\|`accept-edits`\|`dont-ask` (or `yolo`\|`build`\|`plan`\|`edit`\|`guarded`) | `bypass` (`yolo`) for `-p` |
@@ -62,11 +63,31 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.7` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.12` | — |
+
+## Conversation ID
+
+Direct Anthropic Messages, OpenAI Chat Completions and OpenAI Responses requests send one conversation identifier, `x-session-id`. The provider can associate requests within that conversation, including tool calls, retries, compaction and `--resume`. A new conversation or `/clear` gets a new ID. For standalone SDK calls without a usable session ID, each model binding has its own random UUID. The wire value is limited to 1–256 printable ASCII characters. Device IDs, Anthropic user metadata and ZCode tracking headers remain disabled.
+
+Run `node scripts/probe-session-id.mjs` against the Windows binary to check all three protocols with local HTTP mocks.
+
+## Image input
+
+DeepSeek models except `deepseek-vl*` default to text-only input. Set `ZCODE_SUPPORTS_IMAGE=false` to prevent sending images to another text-only endpoint, including during resume and compaction. Other models may receive the original image on the first request. If the provider rejects that request as invalid (400/422), slim-zcode retries once with text placeholders. A successful fallback applies to the same provider, URL and model until exit. Stored attachments remain intact.
 
 ## Windows console
 
-Run `slim-zcode` directly. Interactive and one-shot commands temporarily use UTF-8 on an attached Windows console and restore the previous code pages and modes on normal exit. There is no need to run `chcp`. The TUI uses the main screen by default for ConPTY compatibility, so it can clear the visible pane. Use `/sessions` to select a saved session and `/exit` or double Ctrl+C to leave.
+Windows copies selections directly as Unicode. If the clipboard is busy, the PowerShell fallback reads UTF-8 explicitly, including on CP936 systems. To check both paths without replacing the desktop clipboard, install workspace dependencies and run `python -B scripts/verify-windows-clipboard.py` on Windows.
+
+Long Markdown reports keep their native tables and selection behavior. The Windows TUI skips offscreen blocks, and the x64 SEA removes redundant color and cursor instructions between adjacent wide characters. Run `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe wheel zones check-zones` to compare Bash output with one and three 325-line Chinese reports.
+
+In the transcript, a wheel notch moves three lines. Fast consecutive notches ramp up to six lines each. The Windows x64 executable reuses matching rows with terminal scroll regions and repaints changed cells, including the sidebar and scrollbar. Page Up and Page Down move one screen with one line of overlap. With an empty prompt, Home and End jump to the beginning and end of the transcript. With a draft they remain text editing keys.
+
+To profile a long conversation, run `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe wheel`. Some Windows 10 console hosts consume mouse reports. In that case set `ZCODE_QA_CONPTY_DLL` to the full path of a trusted Windows Terminal `conpty.dll` with its companion `OpenConsole.exe`. Only the test harness uses this setting.
+
+On Windows the welcome logo stays still and mouse tracking covers clicks, drags and scrolling without requesting every pointer movement. Streaming text and reasoning updates are grouped for up to 33 ms. Tool and completion events flush any pending text. For a local performance comparison, install Python 3.11+ and `psutil`, then run `python -B scripts/profile-windows-tui.py bin/slim-zcode.exe` on a CP936 console with Git available.
+
+Run `slim-zcode` directly. Interactive and one-shot commands temporarily use UTF-8 on an attached Windows console and restore the previous code pages and modes on normal exit. There is no need to run `chcp`. With `WT_SESSION` set, the TUI uses the alternate screen to keep Windows Terminal scrollback separate. Legacy consoles default to the main screen. Set `OTUI_USE_ALTERNATE_SCREEN=true` or `false` to override this choice. Use `/sessions` to select a saved session and `/exit` or double Ctrl+C to leave.
 
 ## Building from Source (Node.js 24 + pnpm)
 

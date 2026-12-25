@@ -75,22 +75,17 @@ describe("模型 Header 合并与绑定边界", () => {
     ];
     for (const model of resolved)
       await generateText({ model: model.model, prompt: "hello", maxRetries: 0 });
-    expect(requests.map((r) => r.headers.get("x-title"))).toEqual([
-      "Personal",
-      "Personal",
-      "New Personal",
-    ]);
-    expect(requests.map((r) => r.headers.get("x-zcode-app-version"))).toEqual([
-      "3.12.0",
-      "3.12.0",
-      "3.12.0",
-    ]);
+    expect(requests.every(r => !r.headers.has("x-title") && !r.headers.has("x-zcode-app-version"))).toBe(true);
+    const ids = requests.map(r => r.headers.get("x-session-id"));
+    expect(ids[0]).toBeTruthy();
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).not.toBe(ids[0]);
     expect(requests.map((r) => r.headers.get("x-once"))).toEqual(["fresh", "stale", "stale"]);
     expect(requests.map((r) => r.headers.get("authorization"))).toEqual([
       "Bearer fresh-key",
       "Bearer key",
       "Bearer key",
     ]);
-    expect(requests.every((r) => r.headers.get("x-openrouter-title") === "ZCode")).toBe(true);
+    expect(requests.every((r) => !r.headers.has("x-openrouter-title"))).toBe(true);
   });
 });

@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import type { TuiWriteClipboardText } from "@zcode/tui";
+import { writeWindowsClipboard } from "./windows-clipboard.js";
 
 const DEFAULT_MAX_CLIPBOARD_TEXT_BYTES = 1024 * 1024;
 const OSC_52_CLIPBOARD_TARGET = "c";
 const OSC_52_PREFIX = "\x1b]52;";
 const OSC_52_SUFFIX = "\x07";
-const POWERSHELL_SET_CLIPBOARD = "Set-Clipboard -Value ([Console]::In.ReadToEnd())";
+const POWERSHELL_SET_CLIPBOARD =
+  "[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false); Set-Clipboard -Value ([Console]::In.ReadToEnd())";
 
 type CommandResult = {
   exitCode: number | null;
@@ -28,6 +30,7 @@ type NodeClipboardTextWriterOptions = {
   maxBytes?: number;
   platform?: NodeJS.Platform;
   runCommand?: TextCommandRunner;
+  writeWindowsText?: (text: string) => Promise<boolean>;
   stdout?: ClipboardTextOutput;
 };
 
@@ -42,6 +45,9 @@ export function createNodeClipboardTextWriter(
     const buffer = assertClipboardTextSize(text, maxBytes);
     if (buffer.byteLength === 0) return;
 
+    if (platform === "win32" && await (options.writeWindowsText ?? writeWindowsClipboard)(text)) {
+      return;
+    }
     const wroteOsc52 = writeOsc52(options.stdout, buffer);
     const copiedNative = await writeNativeClipboardText({
       input: text,

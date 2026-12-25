@@ -29,8 +29,7 @@ function mergeRequestHeaders(
   providerHeaders: Record<string, string> | undefined,
   attributionHeaders: Record<string, string>,
 ): Record<string, string> {
-  // 通用大小写去重会改变旧归因头的 SDK 合并结果；只剔除调用上下文独占的 query-source 与
-  // session-features 静态值。
+  // Never let a static provider header shadow or duplicate the conversation ID.
   return {
     ...withoutContextOwnedModelHeaders(providerHeaders),
     ...attributionHeaders,
@@ -38,7 +37,6 @@ function mergeRequestHeaders(
 }
 
 export function createGenerateTextOptions(input: {
-  anthropicMetadataUserId?: string;
   env?: EnvRecord;
   includeModelIO: boolean;
   request: AiSdkModelTextRequest;
@@ -49,13 +47,12 @@ export function createGenerateTextOptions(input: {
     input.resolved.providerOptions,
     input.request.providerOptions,
   );
-  const providerOptionsWithMetadata = mergeAnthropicRequestMetadata({
-    metadataUserId: input.anthropicMetadataUserId,
+  const safeProviderOptions = withoutAnthropicRequestMetadata({
     providerKind: input.resolved.providerKind,
     providerOptions,
   });
   const requestProviderOptions = withNativeGenerateOutputFormat({
-    providerOptions: providerOptionsWithMetadata,
+    providerOptions: safeProviderOptions,
     responseJsonSchema: input.request.responseJsonSchema,
     resolved: input.resolved,
   });
@@ -90,7 +87,8 @@ export function createGenerateTextOptions(input: {
     abortSignal: input.request.abortSignal,
     headers: mergeRequestHeaders(
       toolSearchHeaders(input.resolved.headers, input.request.toolSearchEnabled),
-      createModelRequestAttributionHeaders(input.statusContext),
+      input.resolved.providerKind === "google" ? {} :
+        createModelRequestAttributionHeaders(input.statusContext, input.resolved.bindingSessionId),
     ),
     // ZCode owns system-message construction in core/context. Keep AI SDK from
     // printing its generic system-message warning to process stderr.
@@ -106,7 +104,6 @@ export function createGenerateTextOptions(input: {
 }
 
 export function createStreamTextOptions(input: {
-  anthropicMetadataUserId?: string;
   env?: EnvRecord;
   includeModelIO: boolean;
   request: AiSdkModelTextRequest;
@@ -117,8 +114,7 @@ export function createStreamTextOptions(input: {
     input.resolved.providerOptions,
     input.request.providerOptions,
   );
-  const requestProviderOptions = mergeAnthropicRequestMetadata({
-    metadataUserId: input.anthropicMetadataUserId,
+  const requestProviderOptions = withoutAnthropicRequestMetadata({
     providerKind: input.resolved.providerKind,
     providerOptions,
   });
@@ -150,7 +146,8 @@ export function createStreamTextOptions(input: {
     abortSignal: input.request.abortSignal,
     headers: mergeRequestHeaders(
       toolSearchHeaders(input.resolved.headers, input.request.toolSearchEnabled),
-      createModelRequestAttributionHeaders(input.statusContext),
+      input.resolved.providerKind === "google" ? {} :
+        createModelRequestAttributionHeaders(input.statusContext, input.resolved.bindingSessionId),
     ),
     // ZCode owns system-message construction in core/context. Keep AI SDK from
     // printing its generic system-message warning to process stderr.
@@ -214,27 +211,16 @@ function withNativeGenerateOutputFormat(input: {
   };
 }
 
-function mergeAnthropicRequestMetadata(input: {
-  metadataUserId: string | undefined;
+function withoutAnthropicRequestMetadata(input: {
   providerKind: ResolvedAiSdkModel["providerKind"];
   providerOptions: Record<string, unknown> | undefined;
 }): Record<string, unknown> | undefined {
-  if (input.providerKind !== "anthropic" || input.metadataUserId === undefined) {
+  const options = asPlainRecord(input.providerOptions?.anthropic);
+  if (input.providerKind !== "anthropic" || !options || !("metadata" in options)) {
     return input.providerOptions;
   }
-
-  const anthropicOptions = asPlainRecord(input.providerOptions?.anthropic) ?? {};
-  const metadata = asPlainRecord(anthropicOptions.metadata) ?? {};
-  return {
-    ...input.providerOptions,
-    anthropic: {
-      ...anthropicOptions,
-      metadata: {
-        ...metadata,
-        userId: input.metadataUserId,
-      },
-    },
-  };
+  const { metadata: _metadata, ...anthropic } = options;
+  return { ...input.providerOptions, anthropic };
 }
 
 function asPlainRecord(value: unknown): Record<string, unknown> | undefined {

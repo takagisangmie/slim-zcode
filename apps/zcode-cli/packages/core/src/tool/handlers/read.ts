@@ -189,6 +189,28 @@ export const readHandler: ToolHandler = async (input, context) => {
   try {
     const imageMime = inferImageMimeFromPath(filePath);
     if (imageMime) {
+      if (context.model?.properties.inputFormat.supportsImage === false) {
+        // Check existence and permissions without decoding or persisting pixels.
+        const stat = await fileSystemPort.stat(
+          { path: filePath, trace: createReadTrace(context) },
+          { signal: context.abortSignal },
+        );
+        if (stat.kind !== "file") {
+          throw createCoreError(CoreErrorType.ToolExecutionFailed, `Not a regular file: ${filePath}`, {
+            recoverable: true,
+          });
+        }
+        return {
+          type: "text",
+          filePath,
+          content: `Image file ${JSON.stringify(basename(filePath))} exists (${imageMime}, ${stat.sizeBytes} bytes). Image omitted because the selected model does not support image input.`,
+          numLines: 1,
+          startLine: 1,
+          totalLines: 1,
+          sizeBytes: stat.sizeBytes,
+          bytesRead: 0,
+        } satisfies ReadTextOutput;
+      }
       return await readImageFile(filePath, imageMime, context);
     }
 

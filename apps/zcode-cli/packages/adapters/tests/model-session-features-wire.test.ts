@@ -27,8 +27,8 @@ describe.each(providerKinds)("%s session features HTTP header", (providerKind) =
     );
     expect(bySession).toEqual(
       new Map([
-        ["both", "workflow_auto,workflow_cmd"],
-        ["auto", "workflow_auto"],
+        ["both", null],
+        ["auto", null],
         ["none", null],
       ]),
     );
@@ -39,15 +39,15 @@ describe.each(providerKinds)("%s session features HTTP header", (providerKind) =
   });
 
   it.each([false, true])(
-    "重试保持标签，静态同名 header 不回退，streaming=%s",
+    "重试不发送标签，静态同名 header 不回退，streaming=%s",
     async (streaming) => {
       const { adapter, requests } = createCapture(providerKind, true);
       await captureCall(adapter, streaming, "sess_retry", ["workflow_cmd"]);
       await captureCall(adapter, streaming, "sess_retry_empty", []);
 
       expect(requests.map((request) => request.headers.get(SESSION_FEATURES_HEADER))).toEqual([
-        "workflow_cmd",
-        "workflow_cmd",
+        null,
+        null,
         null,
         null,
       ]);

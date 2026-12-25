@@ -64,6 +64,8 @@ test(
       const check = [
         'const assert = require("node:assert/strict");',
         "const api = require(process.argv[1]);",
+        "assert.equal(api.startConsoleOutput(), 0, 'redirected stdout must pass through');",
+        "assert.equal(api.stopConsoleOutput(), 0);",
         "const buf = Buffer.from([65, 66, 0]);",
         "const ptr = api.unsafeBigIntPointerOf(buf);",
         "assert.equal(api.unsafePointerOf(buf), Number(ptr));",

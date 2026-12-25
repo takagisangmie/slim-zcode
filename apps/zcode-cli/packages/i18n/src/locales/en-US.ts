@@ -27,7 +27,7 @@ Commands:
 
 Options:
   -h, --help                   Show help
-  -v, --version                Show version (slim-zcode 4.2.0-slim.7)
+  -v, --version                Show version (slim-zcode 4.2.0-slim.12)
   -p, --print, --prompt <text> Run a single prompt headlessly (flag or positional/stdin)
   -provider, --provider <type> Provider protocol: anthropic, openai, or responses
   -m, --model <id>             Override model ID (or ANTHROPIC_MODEL / ZCODE_MODEL)

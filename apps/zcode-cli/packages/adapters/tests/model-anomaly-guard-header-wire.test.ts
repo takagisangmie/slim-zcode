@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("x-zcode-anomaly-guard HTTP header", () => {
   it.each([false, true])(
-    "只在兜底触发的请求上发送，去重排序，静态同名 header 被剔除，streaming=%s",
+    "兜底标记只供本地使用，剔除同名静态 header，streaming=%s",
     async (streaming) => {
       const { adapter, requests } = createCapture();
       await captureCall(adapter, streaming, "sess_resend", ["repetition_loop_resend"]);
@@ -23,8 +23,8 @@ describe("x-zcode-anomaly-guard HTTP header", () => {
       await captureCall(adapter, streaming, "sess_none", undefined);
 
       expect(requests.map((request) => request.headers.get(ANOMALY_GUARD_HEADER))).toEqual([
-        "repetition_loop_resend",
-        "repeated_tool_result_reminder,repetition_loop_resend",
+        null,
+        null,
         null,
       ]);
       for (const request of requests) {

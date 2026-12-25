@@ -6,6 +6,15 @@ import { detectMarkdownRenderMode, MarkdownText } from "../src/app-markdown.js";
 import { markdownSyntaxRules } from "../src/app-markdown-theme.js";
 import { DARK_TUI_THEME } from "../src/theme/index.js";
 
+test("a long CJK report keeps native Markdown and its table source intact", () => {
+  const content = "## 一、总体数量\n\n| 指标 | 数值 |\n| --- | --- |\n" +
+    "| 98-APK 全量 Campaign（v1.1.0/v1.2.0） | **2,354** 原始 → 1,792 去重 findings |\n".repeat(32);
+  const node = MarkdownText({ content, mode: "markdown" });
+  assert.equal(node.type, process.platform === "win32" ? "reportMarkdown" : "markdown");
+  assert.equal(node.props.content, content);
+  assert.equal(node.props.streaming, false);
+});
+
 test("detects the best available markdown render mode", () => {
   assert.equal(
     detectMarkdownRenderMode({ code: class Code {}, markdown: class Markdown {} }),

@@ -22,7 +22,6 @@ import {
   type ProviderEndpointRoutingPort,
 } from "@zcode/contracts";
 import type { RegistryProviderConfig } from "@zcode/provider";
-import { withOpenRouterAttributionHeaders } from "@zcode/shared";
 import { createAnthropicCompatFetch } from "./anthropic-stream-compat.js";
 import { createModelRequestSecurityState } from "./request-security-edition/index.js";
 import type { ModelRequestSecurityState, ModelRequestSecurityPort } from "./request-security.js";
@@ -33,6 +32,7 @@ import { createProviderEndpointRoutingFetch } from "./provider-endpoint-routing-
 import { normalizeModelTlsFailure } from "./failure-tls.js";
 import {
   mergeModelRequestHeaders,
+  MODEL_SESSION_HEADER,
   withoutModelAuthHeaders,
   withoutContextOwnedModelHeaders,
 } from "./model-request-headers.js";
@@ -80,6 +80,7 @@ export interface AiSdkNetworkConfig {
 }
 
 export interface AiSdkResolvedModel {
+  readonly bindingSessionId?: string;
   baseURL?: string;
   headers?: Record<string, string>;
   providerId: ModelProviderId;
@@ -232,14 +233,15 @@ export class AiSdkModelExecution {
     readonly supportsJsonSchemaOutput: boolean;
   }): AiSdkModelSnapshot {
     const configuredProvider = toAiSdkProviderConfig(input.providerId, input.providerConfig);
-    // 重构后模型 SDK 曾只接到用户 Header，漏掉版本和站点归因；在公共绑定边界恢复，
-    // 不依赖签名成功，不给各业务重复补头，也不修改 Provider 或已绑定 Model 的配置。
     configuredProvider.headers = mergeModelRequestHeaders(
-      withOpenRouterAttributionHeaders(this.defaultHeaders, configuredProvider.baseURL),
+      this.defaultHeaders,
       configuredProvider.headers,
     );
     const apiKey = this.resolveApiKey(configuredProvider);
     return {
+      // Standalone SDK calls share the lifetime of their model binding. Normal
+      // CLI turns override this with the session's persisted ID on every call.
+      bindingSessionId: crypto.randomUUID(),
       providerConfig: {
         ...configuredProvider,
         ...(apiKey ? { apiKey } : {}),
@@ -273,9 +275,11 @@ export class AiSdkModelExecution {
       rawRequestBodyCapture,
       streamTiming,
       snapshot.supportsJsonSchemaOutput,
+      snapshot.bindingSessionId,
       snapshot.providerConfig.access?.type === "zhipu-account" ? requestAuth?.apiKeyId : undefined,
     );
     return {
+      bindingSessionId: snapshot.bindingSessionId,
       baseURL: providerConfig.baseURL,
       headers: providerConfig.headers,
       providerId: snapshot.providerId,
@@ -297,11 +301,13 @@ export class AiSdkModelExecution {
     rawRequestBodyCapture: RawRequestBodyCapture,
     streamTiming: NonNullable<AiSdkResolvedModel["streamTiming"]>,
     supportsJsonSchemaOutput: boolean,
+    bindingSessionId: string,
     apiKeyId?: string,
   ): LanguageModelFactory {
     const apiKey = this.resolveApiKey(providerConfig);
     // SDK 会合并 factory 默认 header；必须在这里去掉静态来源，才能保证缺失时真正省略。
     const headers = withoutContextOwnedModelHeaders(providerConfig.headers);
+    if (providerConfig.kind !== "google") headers[MODEL_SESSION_HEADER] = bindingSessionId;
     const networkTransport = observeProviderFetch(
       this.resolveProviderTransport(providerId),
       this.logger,
@@ -321,7 +327,15 @@ export class AiSdkModelExecution {
       transport: providerTransport,
     });
     const fetch = createProviderBusinessErrorFetch({
-      fetch: requestTransport,
+      fetch: (request, init) => {
+        const { mediaRecovery, body } = rawRequestBodyCapture;
+        if (!mediaRecovery || !body) return requestTransport(request, init);
+        return mediaRecovery.send(body, (projected) => {
+          if (projected === body) return requestTransport(request, init);
+          rawRequestBodyCapture.body = projected;
+          return requestTransport(request, { ...init, body: JSON.stringify(projected) });
+        }, readLimitedResponseText, init?.signal ?? (request instanceof Request ? request.signal : undefined));
+      },
       providerId,
       providerKind: providerConfig.kind,
       streamTiming,
@@ -414,6 +428,7 @@ export class AiSdkModelExecution {
 }
 
 interface AiSdkModelSnapshot {
+  readonly bindingSessionId: string;
   readonly supportsJsonSchemaOutput: boolean;
   readonly providerConfig: AiSdkProviderConfig;
   readonly providerId: ModelProviderId;

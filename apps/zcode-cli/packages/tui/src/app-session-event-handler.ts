@@ -4,6 +4,7 @@ import React from "react";
 import { applySessionEventToState } from "./app-events.js";
 import { describeSessionEvent } from "./state.js";
 import { isSubagentToolMirror } from "./app-subagent-events.js";
+import { createStreamBatch } from "./app-stream-batch.js";
 
 type SessionEventHandlers = Parameters<typeof applySessionEventToState>[1];
 
@@ -66,25 +67,37 @@ export function applyMainSessionEvent(
   event: SessionEvent,
   applied: Set<string>,
   input: SessionEventApplierInput,
+  deliver?: (event: SessionEvent) => void,
 ): boolean {
   if (!isMainSessionEvent(event, input.getMainSessionId?.())) return false;
   if (!rememberSessionEvent(applied, event)) return false;
+  if (deliver) deliver(event);
+  else projectEvent(event, input);
+  return true;
+}
+
+function projectEvent(event: SessionEvent, input: SessionEventApplierInput) {
   input.setLastEvent(describeSessionEvent(event));
   applySessionEventToState(event, input, input.copy);
-  return true;
 }
 
 export function useSessionEventApplier(
   input: SessionEventApplierInput,
 ): (event: SessionEvent) => void {
   const appliedEventIdsRef = React.useRef<Set<string>>(new Set());
-  const applyEvent = React.useCallback(
-    (event: SessionEvent) => {
-      input.observeSessionEvent?.(event);
-      applyMainSessionEvent(event, appliedEventIdsRef.current, input);
-    },
-    [input],
-  );
+  const latest = React.useRef(input);
+  latest.current = input;
+  const batch = React.useMemo(() => createStreamBatch((event) => {
+    if (isMainSessionEvent(event, latest.current.getMainSessionId?.())) {
+      projectEvent(event, latest.current);
+    }
+  }), []);
+  React.useEffect(() => batch.cancel, [batch]);
+  const applyEvent = React.useMemo(() => Object.assign((event: SessionEvent) => {
+    const current = latest.current;
+    current.observeSessionEvent?.(event);
+    applyMainSessionEvent(event, appliedEventIdsRef.current, current, batch.push);
+  }, { flush: batch.flush }), [batch]);
   useSessionEventSubscription(input.subscribeSessionEvents, applyEvent);
   return applyEvent;
 }

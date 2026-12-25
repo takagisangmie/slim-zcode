@@ -223,25 +223,13 @@ describe("Model", () => {
         source: "runtime",
       },
     });
-    await expect(
-      model.generateText({
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "image", dataUrl: "data:image/png;base64,AA==", mediaType: "image/png" },
-            ],
-          },
-        ],
-      }),
-    ).rejects.toMatchObject({
-      code: ModelErrorCode.InvalidModelRequest,
-      context: {
-        reason: ModelFailureReason.InvalidRequest,
-        retryable: false,
-        source: "runtime",
-      },
-    });
+    const image = { type: "image" as const, dataUrl: "data:image/png;base64,AA==", mediaType: "image/png" };
+    await model.generateText({ messages: [{ role: "user", content: [image] }] });
+    expect(generateText.mock.calls[0][0].messages[0].content).toEqual([
+      { type: "text", text: expect.stringContaining("does not support image input") },
+    ]);
+    expect(image.type).toBe("image");
+    generateText.mockClear();
     await expect(
       model.generateText({
         messages: [

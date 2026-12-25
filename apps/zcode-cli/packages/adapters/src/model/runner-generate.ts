@@ -10,7 +10,6 @@ import type { ClassifiedModelFailure } from "./failure-classifier.js";
 import { getResponseHeaders, unwrapRetryError } from "./failure-inspection.js";
 import { offPeakTicketExpiredMessage, resolveOffPeakFailureDecision } from "./offpeak-retry.js";
 import { AiSdkModelAdapterError } from "./errors.js";
-import { resolveAnthropicRequestMetadataUserId } from "./anthropic-request-metadata.js";
 import { createGenerateTextOptions } from "./runner-options.js";
 import { detectProviderBusinessFinishError } from "./provider-finish-business-error.js";
 import {
@@ -56,6 +55,7 @@ import type {
 } from "./runner-runtime.js";
 import { AccountRequestRetry } from "./account-request-retry.js";
 import { resolveModelForAttempt, RuntimeHeadersRefreshError } from "./runner-runtime-headers.js";
+import { ModelMediaRecovery } from "./media-recovery.js";
 import {
   nextUnrecognizedCodeStreak,
   retryAllowedByFailurePolicy,
@@ -99,6 +99,7 @@ export async function runGenerateText(input: {
     input.request.metadata?.skipTranscript !== true && shouldRecordModelIO(input.env);
   const isDev = isDevelopmentModelIOEnv(input.env);
   let requestMessages = input.request.messages;
+  const mediaRecovery = new ModelMediaRecovery(input.resolved);
   let signatureRepairAttempted = false;
   const authRetry = new AccountRequestRetry(input.request, input.resolved, input.logger);
   let emptyCompletionRetryCount = 0;
@@ -174,13 +175,8 @@ export async function runGenerateText(input: {
         request: authRetry.prepareRequest(attemptRequest),
         resolveModel: input.resolveModel,
       });
-      const anthropicMetadataUserId = await resolveAnthropicRequestMetadataUserId({
-        env: input.env,
-        providerKind: resolved.providerKind,
-        sessionId: statusContext.sessionId,
-      });
+      if (resolved.rawRequestBodyCapture) resolved.rawRequestBodyCapture.mediaRecovery = mediaRecovery;
       options = createGenerateTextOptions({
-        anthropicMetadataUserId,
         env: input.env,
         includeModelIO: recordModelIO,
         request: attemptRequest,
@@ -350,6 +346,7 @@ export async function runGenerateText(input: {
       const textBlocks = input.request.responseJsonSchema
         ? undefined
         : orderGeneratedContent(result, { text, reasoning, toolCalls });
+      if (result.finishReason !== "error") mediaRecovery.commit();
       return {
         text,
         ...(textBlocks ? { textBlocks } : {}),

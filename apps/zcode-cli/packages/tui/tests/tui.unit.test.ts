@@ -85,7 +85,7 @@ test("hides the empty transcript logo when messages are present", () => {
   );
   const lines = collectTextLines(MessageRow({ copy: EN_COPY, index: 0, message }));
 
-  assert.equal(child?.type, MessageRow);
+  assert.equal((child?.type as { type?: unknown }).type, MessageRow);
   assert.notEqual(child?.type, EmptyTranscriptLogo);
   assert.equal(lines.includes(ZCODE_LOGO_LINES[0]), false);
   assert.ok(lines.some((line) => line.includes("hello")));
@@ -99,8 +99,7 @@ test("renders a prominent non-modal login notice", () => {
   const lines = collectTextLines(LoginRequiredPanel());
   const textNodes = collectTextNodes(LoginRequiredPanel());
 
-  // 登录提示改为“没有可用模型”，引导用 /model 查看模型或 /login 连接账号。
-  assert.ok(lines.some((line) => line.includes("No available models")));
+  assert.ok(lines.some((line) => line.includes("No API key or model configured")));
   assert.ok(lines.some((line) => line.includes("/model")));
   assert.ok(textNodes.some((node) => node.style.fg === "#fbbf24"));
 });
@@ -108,8 +107,8 @@ test("renders a prominent non-modal login notice", () => {
 test("renders localized Chinese login notice copy", () => {
   const lines = collectTextLines(LoginRequiredPanel({ copy: ZH_COPY }));
 
-  assert.ok(lines.some((line) => line.includes("没有可用模型")));
-  assert.ok(lines.some((line) => line.includes("输入 /model 查看模型")));
+  assert.ok(lines.some((line) => line.includes("未配置 API Key 或模型")));
+  assert.ok(lines.some((line) => line.includes("使用 /model")));
 });
 
 test("clears the transcript when a session reset has no restored messages", () => {

@@ -12,30 +12,22 @@ const metadataUserId = JSON.stringify({
 });
 
 describe("Anthropic request metadata wire shape", () => {
-  it("sends metadata.user_id in generate requests", async () => {
+  it("strips metadata.user_id in generate requests", async () => {
     const capture = createRequestCapture();
     const options = createOptions(capture.fetch, "generate");
 
     await expect(generateText(options)).rejects.toBeDefined();
 
-    expect(capture.body()).toMatchObject({
-      metadata: {
-        user_id: metadataUserId,
-      },
-    });
+    expect(capture.body()).not.toHaveProperty("metadata");
   });
 
-  it("sends metadata.user_id in stream requests", async () => {
+  it("strips metadata.user_id in stream requests", async () => {
     const capture = createRequestCapture();
     const result = streamText(createOptions(capture.fetch, "stream"));
 
     await drain(result.fullStream);
 
-    expect(capture.body()).toMatchObject({
-      metadata: {
-        user_id: metadataUserId,
-      },
-    });
+    expect(capture.body()).not.toHaveProperty("metadata");
   });
 });
 

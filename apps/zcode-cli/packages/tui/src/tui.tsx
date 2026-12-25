@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { isSea } from "node:sea";
 import { CliRenderEvents, createCliRenderer, type CliRenderer } from "@mbears/opentui-core";
 import type { UiThemeMode } from "@zcode/contracts";
 import { createRoot } from "@mbears/opentui-react";
@@ -9,6 +11,20 @@ import { createSelectionCopyHandler, hasCopyableSelectionText } from "./app-copy
 import { activeTuiTheme, resolveTuiThemeMode, setActiveTuiThemeMode } from "./theme/index.js";
 import { resolveInitialTerminalThemeMode } from "./theme/terminal.js";
 import type { TuiOptions } from "./types.js";
+
+function startConsoleOutput() {
+  if (process.platform !== "win32" || !isSea()) return;
+  // The SEA asset tree places the native module next to @zcode/tui.
+  const require = createRequire(import.meta.url);
+  const addon = require("../../../unsafe-pointer/prebuilds/win32-x64/unsafe-pointer.node");
+  if (!addon.startConsoleOutput()) return;
+  const stop = () => {
+    process.off("exit", stop);
+    addon.stopConsoleOutput();
+  };
+  process.prependOnceListener("exit", stop);
+  return stop;
+}
 
 export const runTui = async (options: TuiOptions): Promise<number> => {
   if (!options.stdin.isTTY || !options.stdout.isTTY) {
@@ -24,7 +40,8 @@ export const runTui = async (options: TuiOptions): Promise<number> => {
     backgroundColor: activeTuiTheme(startupThemeMode).background,
     autoFocus: false,
     consoleMode: "disabled",
-    enableMouseMovement: true,
+    // Keep wheel, click and button-drag tracking without requesting every hover.
+    enableMouseMovement: process.platform !== "win32",
     exitOnCtrlC: false,
     // Session replacement can raise SIGPIPE while closing MCP pipes. OpenTUI's
     // default exit signals include it and would destroy the entire TUI.
@@ -46,10 +63,18 @@ export const runTui = async (options: TuiOptions): Promise<number> => {
     },
     stdin: options.stdin,
     stdout: options.stdout,
+    // On Windows, a 16.7 ms minimum frame interval can defer a keystroke
+    // by two timer ticks. Only raise the ceiling for requested redraws.
+    maxFps: process.platform === "win32" ? 120 : 60,
     targetFps: 30,
     useMouse: true,
   });
-  return runTuiWithRenderer(options, renderer);
+  const stop = startConsoleOutput();
+  try {
+    return await runTuiWithRenderer(options, renderer);
+  } finally {
+    stop?.();
+  }
 };
 
 /** Renderer lifecycle shared by the interactive entrypoint and native terminal tests. */

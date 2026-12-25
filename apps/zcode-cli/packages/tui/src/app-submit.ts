@@ -193,7 +193,7 @@ export async function submitDuringActiveTurn(input: {
 
 export async function submitIdleTurn(input: {
   applyResult: (result: TuiSubmitPromptResult) => void;
-  applySessionEvent: (event: SessionEvent) => void;
+  applySessionEvent: ((event: SessionEvent) => void) & { flush?: () => void };
   draftAttachments: DraftAttachment[];
   options: TuiOptions;
   setBusy: (value: boolean) => void;
@@ -249,8 +249,10 @@ export async function submitIdleTurn(input: {
       abortSignal: abortController.signal,
       onEvent: input.applySessionEvent,
     });
+    input.applySessionEvent.flush?.();
     input.applyResult(compactCommand ? { ...result, response: "" } : result);
   } catch (error) {
+    input.applySessionEvent.flush?.();
     if (abortController.signal.aborted) {
       input.setLastError(undefined);
       input.setStatus(input.submitOptions?.abortStatus ?? "Operation cancelled.");

@@ -9,6 +9,8 @@ import { ThoughtTranscriptPartView } from "./app-thought-components.js";
 import { ToolTranscriptPartView } from "./app-tool-components.js";
 import { WorkflowRunCardView } from "./app-workflow-card.js";
 import type { TuiWorkflowCard } from "./app-workflow-mirror.js";
+import { getActiveTuiThemeMode } from "./theme/index.js";
+import { bindTranscriptScroll } from "./app-transcript-scroll.js";
 
 const h = React.createElement as (
   type: React.ElementType | string,
@@ -17,6 +19,7 @@ const h = React.createElement as (
 ) => React.ReactElement;
 
 const USER_MESSAGE_VERTICAL_PADDING = 1;
+const TranscriptRow = React.memo(MessageRow);
 
 export function ContentPane({
   animateEmptyLogo = false,
@@ -43,6 +46,7 @@ export function ContentPane({
     "scrollbox",
     {
       id,
+      ref: process.platform === "win32" ? bindTranscriptScroll : undefined,
       focused,
       stickyScroll: true,
       stickyStart: "bottom",
@@ -79,7 +83,8 @@ export function ContentPane({
             : h(EmptyTranscriptLogo, { animated: animateEmptyLogo, key: "empty-transcript-logo" }),
         ]
       : messages.map((message, index) =>
-          h(MessageRow, {
+          h(TranscriptRow, {
+            themeMode: getActiveTuiThemeMode(),
             copy,
             expandedWorkflowRunIds,
             index,
