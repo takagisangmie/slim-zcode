@@ -68,7 +68,7 @@ test("uses localized prompt title and placeholder copy", () => {
   assert.equal(copy.input.queuedTitle(2), " 队列（2） ");
   assert.equal(copy.input.queuedSubmitHint, "下一次工具调用后提交。");
   assert.equal(copy.input.queuedMore(3), "还有 3 条排队中");
-  assert.equal(copy.input.activeStatusHint, "esc to interrupt");
+  assert.equal(copy.input.activeStatusHint, "按 Esc 中断");
 });
 
 test("projects the active status spinner as a braille spinner", () => {
@@ -170,7 +170,7 @@ test("renders the active status outside the composer status row while busy", () 
 
   assert.equal(
     activeNodes.map((node) => node.text).join(""),
-    `${frame} esc to interrupt11.1K (6%)`,
+    `${frame} Thinking... 0s · esc to interrupt11.1K (6%)`,
   );
   assert.equal(composerText, "deepseek-v4-pro default-deepseek | max");
   assert.equal(

@@ -63,13 +63,30 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.12` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.14` | — |
 
 ## Conversation ID
 
 Direct Anthropic Messages, OpenAI Chat Completions and OpenAI Responses requests send one conversation identifier, `x-session-id`. The provider can associate requests within that conversation, including tool calls, retries, compaction and `--resume`. A new conversation or `/clear` gets a new ID. For standalone SDK calls without a usable session ID, each model binding has its own random UUID. The wire value is limited to 1–256 printable ASCII characters. Device IDs, Anthropic user metadata and ZCode tracking headers remain disabled.
 
 Run `node scripts/probe-session-id.mjs` against the Windows binary to check all three protocols with local HTTP mocks.
+
+## Shared worker board
+
+Start a team with `/swarm review the release and test the installer` in the TUI or pass the same command to `-p`. The coordinator can assign a shared brief with numbered tasks, fork a member's conversation, wait for findings, and combine results. Regular sessions do not advertise the four swarm tools.
+
+- `/swarm` or `/swarm status` shows the roster. `/swarm title <title>` renames the board.
+- `/swarm add reader <brief>` starts a worker in your directory. `/swarm post @reader <message>` wakes that worker. Use @all for all idle members. Posts and assignments are public within the team. `/swarm board [channel] [since]` reads posts after a sequence number.
+- `/swarm model <name|prefix-*|all> <model>` changes the next model. Use coordinator for the leader. List extra direct-provider model IDs in ZCODE_SWARM_MODELS separated by commas. ZCODE_SWARM_MAX_WORKERS defaults to 8, with up to three worker levels.
+- `/swarm kill <name|all>` cancels workers permanently. The model can request inherit (same files), share (detached Git worktree) or branch (new swarm branch). Both isolated modes start from committed HEAD and require Git. Kill removes isolated worktrees **including uncommitted changes**. Preserve wanted edits before killing. Commits on named branches remain.
+
+The board lives under CLI state outside the checkout. Resume restores non-killed members as stopped. Mention them to continue. Print mode waits for dispatched workers before exiting.
+
+## Following a long run
+
+The status line shows the current tool or model activity, elapsed time, interrupt key and context usage. A count such as `(+2)` means two other tools are running. Click a thought to expand or collapse it. When the provider streams reasoning, the collapsed line shows the latest nonempty line while active and the first line once complete.
+
+For multi-step work, the system prompt asks the model for brief progress updates in your language at phase changes or every few tool batches. Their frequency depends on the model.
 
 ## Image input
 

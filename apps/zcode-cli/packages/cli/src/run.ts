@@ -48,7 +48,7 @@ export type { RunDependencies } from "./cli-types.js";
 
 declare const __CLI_VERSION__: string | undefined;
 
-const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "4.2.0-slim.12";
+const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "4.2.0-slim.14";
 const versionBanner = `${CLI_COMMAND_NAME === "zcode" ? "slim-zcode" : CLI_COMMAND_NAME} ${version}`;
 
 const EMPTY_TARGET_ERROR = "--target requires non-empty text.";

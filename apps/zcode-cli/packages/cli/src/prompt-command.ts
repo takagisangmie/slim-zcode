@@ -352,6 +352,7 @@ export const runPrompt = async (
     );
     // 同步紧接着 submitPrompt：这一刻到第一个 await 之间没有任何事件能插队，所以
     // 「run 在回合内就结算了、通知回合已经在跑」这种情况也不会漏掉它的第一条事件。
+    await app.waitForSwarm?.(abortController.signal);
     observer.beginWaitPhase(result.turnId ? String(result.turnId) : undefined);
     traceId = result.traceId ?? traceId;
     // 后台工作（Agent、Bash、workflow）结束、通知回合跑完之前不退出，论证见 waitForHeadlessSettle 的注释。

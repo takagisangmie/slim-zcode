@@ -23,7 +23,7 @@ test("does not render streamed tool input JSON as assistant text", () => {
   );
 
   assert.equal(state.liveModelText, "");
-  assert.equal(state.status, "Preparing tool Agent...");
+  assert.equal(state.status, "Preparing Agent...");
 });
 
 test("keeps streamed text and tool parts in assistant message order", () => {

@@ -432,6 +432,17 @@ export class AgentRuntime {
     runtime.startMcpStartup(this.rootTraceContext);
   }
 
+  async seedSwarmHistory(source: SessionId, traceContext: TraceContext) {
+    const runtime = this as unknown as AgentRuntimeInternal;
+    if (!runtime.sessionStore) throw new Error("Session storage is unavailable");
+    const messages = await runtime.sessionStore.messages({sessionID:source});
+    // Do not fork the in-flight tool request that is creating this worker.
+    const end = messages.findIndex(message => message.parts.some(part =>
+      part.type === "tool" && (part.state.status === "running" || part.state.status === "pending")));
+    await runtime.copySessionMessagesForFork({forkedSessionId:this.sessionId,
+      messages:end < 0 ? messages : messages.slice(0,end), traceContext});
+  }
+
   get shutdownSignal(): AbortSignal {
     return this.shutdownController.signal;
   }

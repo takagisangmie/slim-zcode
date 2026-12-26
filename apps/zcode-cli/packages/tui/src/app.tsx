@@ -64,6 +64,8 @@ export function TuiApp({
   );
   const [draft, setDraftState] = useState("");
   const [, setDraftAttachmentsState] = useState<DraftAttachment[]>([]);
+  const [swarmWorking,setSwarmWorking] = useState(0);
+  useEffect(() => options.subscribeSwarm?.(setSwarmWorking), [options.subscribeSwarm]);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState(initialResult?.mode ?? options.initialMode ?? "build");
   const [model, setModel] = useState(initialResult?.model ?? options.initialModel ?? "unknown");
@@ -374,6 +376,7 @@ export function TuiApp({
   });
 
   return React.createElement(AppView, {
+    swarmWorking,
     subagents,
     toggleSidebar: sidebar.toggleSidebar,
     activeTurnId,

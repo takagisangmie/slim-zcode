@@ -128,6 +128,7 @@ export function createTuiSubmitPrompt(
 
   // ── 跨回合常驻的会话事件订阅──
   // per-turn 的 onEvent 在回合结束即死，收不到出回合事件（dwf 进度、后台通知驱动的回合）。
+  let swarmSink: ((count:number) => void) | undefined;
   const sessionEventRelay = createTuiSessionEventRelay({
     currentRuntime: () => (app as { runtime?: unknown } | undefined)?.runtime,
     readSubscriber: readRuntimeEventSubscriber,
@@ -139,6 +140,7 @@ export function createTuiSubmitPrompt(
     const previousApp = app;
     const nextApp = await factory();
     app = nextApp;
+    swarmSink?.(0);
     if (previousApp && previousApp !== nextApp) {
       await closeApp(previousApp);
     }
@@ -167,6 +169,7 @@ export function createTuiSubmitPrompt(
     let createdApp: Awaited<ReturnType<NonNullable<RunDependencies["createZCodeApp"]>>>;
     try {
       createdApp = await createAppFactory({
+        onSwarmWorking: (count:number) => { if (app === createdApp) swarmSink?.(count); },
         modelSelectionMode: "cli-default",
         standaloneSessionControl: true,
         // TUI 交互入口：首个请求不等全部 MCP server；prompt 命令等其他入口保持默认 blocking。
@@ -378,6 +381,10 @@ export function createTuiSubmitPrompt(
 
   attachTuiAppQueries(submitPrompt, getApp);
 
+  submitPrompt.subscribeSwarm = (sink:(count:number) => void) => {
+    swarmSink = sink;
+    return () => { if (swarmSink === sink) swarmSink = undefined; };
+  };
   submitPrompt.subscribeSessionEvents = (sink: (event: SessionEvent) => void) => {
     const unsubscribe = sessionEventRelay.addSink(sink);
     // app 还没建好时首次实挂会落空；建好后再挂一次（reattach 幂等，不会重复扇出）。

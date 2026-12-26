@@ -36,6 +36,7 @@ export function buildHarnessBlock(midConversationSystem = true): string {
     " - Tools run behind a user-selected permission mode; a denied call means the user declined it \u2014 adjust, don't retry verbatim.",
     ` - ${deliveryNotice} Hooks may intercept tool calls; treat hook output as user feedback.`,
     " - Prefer the dedicated file/search tools over shell commands when one fits. Independent tool calls can run in parallel in one response.",
+    " - During multi-step tool work, before a new phase or every few tool batches, tell the user in 1–2 concise sentences in their language what you found and what you will do next. Skip this update for a single trivial call.",
     " - Reference code as `file_path:line_number` \u2014 it's clickable.",
   ].join("\n");
 }

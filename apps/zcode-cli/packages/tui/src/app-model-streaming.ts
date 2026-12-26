@@ -1,3 +1,5 @@
+import type { TuiCopy } from "@zcode/i18n";
+import { DEFAULT_TUI_COPY } from "./app-locale.js";
 import type React from "react";
 import type { Message } from "./app-model.js";
 import {
@@ -16,11 +18,12 @@ export function applyModelStreamingEvent(
     setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
     setStatus: (status: string) => void;
   },
+  copy: TuiCopy = DEFAULT_TUI_COPY,
 ): void {
   const kind = stringField(payload, "kind");
   const delta = stringField(payload, "delta") ?? "";
   if (kind === "reasoning_start") {
-    handlers.setStatus("Streaming model reasoning...");
+    handlers.setStatus(copy.status.thinking);
     return;
   }
   if (kind === "reasoning_delta") {
@@ -30,7 +33,7 @@ export function applyModelStreamingEvent(
         appendStreamingThoughtDelta(current, assistantMessageId, delta),
       );
     }
-    handlers.setStatus("Streaming model reasoning...");
+    handlers.setStatus(copy.status.thinking);
     return;
   }
   if (kind === "reasoning_end") {
@@ -38,17 +41,17 @@ export function applyModelStreamingEvent(
     if (assistantMessageId) {
       handlers.setMessages((current) => markStreamingThoughtComplete(current, assistantMessageId));
     }
-    handlers.setStatus("Model reasoning received.");
+    handlers.setStatus(copy.status.modelCalling);
     return;
   }
   if (kind === "tool_call") {
     rememberStreamingToolMessage(payload, handlers.assistantMessageIdsByToolCallId);
-    handlers.setStatus(`Tool ${stringField(payload, "toolName") ?? "tool"} pending.`);
+    handlers.setStatus(copy.status.toolPending(stringField(payload, "toolName") ?? "tool"));
     return;
   }
   if (kind === "tool_input_start" || kind === "tool_input_delta" || kind === "tool_input_end") {
     // provider tool-input deltas are JSON arguments for a future tool call, not assistant text.
-    handlers.setStatus(`Preparing tool ${stringField(payload, "toolName") ?? "tool"}...`);
+    handlers.setStatus(copy.status.preparingTool(stringField(payload, "toolName") ?? "tool"));
     return;
   }
   if (kind === "text_delta" || (!kind && delta)) {
@@ -62,7 +65,7 @@ export function applyModelStreamingEvent(
     } else {
       handlers.setLiveModelText((current) => `${current}${delta}`);
     }
-    handlers.setStatus("Streaming model response...");
+    handlers.setStatus(copy.status.writing);
     return;
   }
   if (kind === "finish") {
@@ -70,7 +73,7 @@ export function applyModelStreamingEvent(
     if (assistantMessageId) {
       handlers.setMessages((current) => markStreamingMessageComplete(current, assistantMessageId));
     }
-    handlers.setStatus("Model response received.");
+    handlers.setStatus(copy.model.responseReceived);
   }
 }
 

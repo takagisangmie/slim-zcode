@@ -63,13 +63,30 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.12` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.14` | — |
 
 ## 会话标识
 
 直连 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses 时，仅使用 `x-session-id` 作为会话标识。服务商可据此关联同一会话中的请求，包括工具调用、重试、上下文压缩和 `--resume` 恢复后的请求。新建会话或执行 `/clear` 会更换标识。独立调用 SDK 时，如未提供有效会话标识，每个模型绑定会使用各自的随机 UUID。请求头的值限定为 1 至 256 个可打印 ASCII 字符。设备标识、Anthropic 用户元数据和 ZCode 追踪头仍保持禁用。
 
 在 Windows 上运行 `node scripts/probe-session-id.mjs`，可通过本地 HTTP 模拟服务验证三个协议的请求头。
+
+## 多代理共享消息板
+
+在交互界面输入 /swarm 检查发布内容并验证安装程序，或通过 -p 传入同一命令。协调者可分片派发任务、复制成员会话历史、等待汇报并汇总结果。普通会话不加载四个协作工具。
+
+- /swarm 或 /swarm status 查看成员。/swarm title <标题> 重命名消息板。
+- /swarm add reader <任务> 在当前目录启动成员。/swarm post @reader <消息> 唤醒指定成员，@all 唤醒全部空闲成员。任务和消息在团队内公开。/swarm board [频道] [序号] 查看该序号之后的消息。
+- /swarm model <名字|前缀-*|all> <模型> 为下轮切换模型。协调者名称为 coordinator。直连时可用 ZCODE_SWARM_MODELS 配置逗号分隔的额外模型。ZCODE_SWARM_MAX_WORKERS 默认 8，最多嵌套三层。
+- /swarm kill <名字|all> 永久终止成员。inherit 共用当前文件，share 和 branch 分别创建分离 HEAD 的 Git 工作树和新分支工作树，均从已提交的 HEAD 开始。终止会**删除隔离工作树及未提交的修改**，请先保存需要的改动。命名分支上的提交保留。
+
+消息板保存在仓库外的 CLI 状态目录中。恢复会话后，未终止的成员处于 stopped 状态，提及名字即可继续。打印模式等待已派发的成员结束才退出。
+
+## 查看任务进度
+
+状态栏显示当前工具或模型活动、本轮用时、中断按键和上下文用量。若看到 (+2)，表示还有两个工具同时运行。服务商返回思考内容时，折叠行在思考中显示最新非空行，完成后显示首个非空行。点击即可展开或收起全文。
+
+多步骤任务开始新阶段或执行几批工具后，系统提示会要求模型用你的语言简短说明发现和下一步。实际更新频率取决于模型。
 
 ## 图片输入
 

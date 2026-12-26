@@ -20,6 +20,19 @@ import { readToolEntry } from "../src/tool/handlers/read.js";
 import { createToolRegistry } from "../src/tool/registry.js";
 import type { ContextBuildResult, ContextMetaUserAttachmentSource } from "../src/context/types.js";
 
+import { buildHarnessBlock } from "../src/context/sections/identity.js";
+
+it.each([true, false])("keeps the progress rule in the stable harness across turns (MCS %s)", (mcs) => {
+  const harness = buildHarnessBlock(mcs);
+  expect(harness).toContain("before a new phase or every few tool batches");
+  expect(harness).toContain("1–2 concise sentences in their language");
+  expect(harness).toContain("Skip this update for a single trivial call");
+  const first = buildIdentitySection(undefined, mcs);
+  expect(first.cacheHint).toBe("stable");
+  expect(first.content.split(harness)).toHaveLength(2);
+  expect(buildIdentitySection(undefined, mcs)).toEqual(first);
+});
+
 const contextTestModel = createTestRuntimeModel({
   providerId: "openai",
   modelId: "gpt-5",
@@ -133,7 +146,7 @@ describe("ContextBuilder meta user context", () => {
     expect(stableBody).not.toContain("You are ZCode, an interactive agent");
     expect(stableBody).toContain("# Harness");
     const harnessBullets = stableBody.split("# Harness\n")[1]?.split("\n") ?? [];
-    expect(harnessBullets).toHaveLength(5);
+    expect(harnessBullets).toHaveLength(6);
     expect(harnessBullets.every((line) => line.startsWith(" - "))).toBe(true);
     expect(stableBody).not.toContain(EXPECTED_PRONOUNS_PROMPT);
     expect(stableBody).not.toContain("# Session-specific guidance");

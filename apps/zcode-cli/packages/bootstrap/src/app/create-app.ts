@@ -1,3 +1,5 @@
+import { createAppSwarm } from "./swarm.js";
+import { createTurnId } from "@zcode/contracts";
 import { createWorkspaceMcpTrust } from "../workspace-mcp-trust/index.js";
 import { createAppMcpConfigurationSource } from "./dynamic-mcp-config.js";
 import { createAppSkillPort } from "./dynamic-skill-catalog.js";
@@ -1258,6 +1260,14 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       workingDirectory,
     });
 
+    const swarm = createAppSwarm({
+      agentTelemetry:modelTelemetry.agentExecution, appOptions:options, appVersion, artifactStore,
+      configResult, fileSystemPort, httpClientPort, imageProcessorPort, pdfDocumentPort, logger,
+      modelFactory, permissionService, pluginSkillRoots:pluginOutcome.skillRoots,
+      runtime:getRuntime(), runtimeConfig, sessionId, sessionStore, storageRoot, workingDirectory,
+    },cliStorageRoot,traceContext,
+      () => cliDefaultSelection?.get() ?? getRuntime().getSessionModelSelection() ?? options.configuredDefaultModelSelection,
+      async selection => { await sessionFacade.setModel(selection); });
     const closeSession = sessionFacade.close;
     const resolvePromptAttachment = async (input: {
       ref: string;
@@ -1503,6 +1513,7 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
         try {
           // 先关闭 manager 准入并等后台根中断落盘，再让发起会话关闭其拥有的共享存储。
           try {
+            await swarm.close();
             await standaloneSessionControl?.close();
           } finally {
             await closeSession?.();
@@ -1691,6 +1702,18 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       },
       resume: resumeFromStore,
       ...inputFacade,
+      waitForSwarm: swarm.drain,
+      async submitPrompt(prompt, submitOptions) {
+        const text = typeof prompt === "string" ? prompt : prompt.text;
+        const match = /^\/swarm(?:\s+([\s\S]*))?$/i.exec(text.trim());
+        if (!match) return inputFacade.submitPrompt(prompt,submitOptions);
+        await prepareUserExecutionBoundary(submitOptions);
+        const result = await swarm.command(match[1]?.trim() ?? "");
+        if (result.goal) return inputFacade.submitPrompt(typeof prompt === "string" ? result.goal :
+          {...prompt,text:result.goal},submitOptions);
+        return {response:result.response ?? "",events:[],turnId:createTurnId(),traceId:traceContext.traceId,
+          projection:await getRuntime().getProjection()};
+      },
     };
     standaloneSessionControl?.attachRoot(app, standaloneRootProvenance);
     return app;

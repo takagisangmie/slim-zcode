@@ -31,6 +31,7 @@ export type TuiPromptHandler = TuiSubmitPrompt & {
   recallPreviousInput?: TuiRecallPreviousInput;
   sendInput?: TuiSendInput;
   setMode?: TuiSetMode;
+  subscribeSwarm?: (sink: (count:number) => void) => () => void;
   subscribeSessionEvents?: TuiSubscribeSessionEvents;
 };
 

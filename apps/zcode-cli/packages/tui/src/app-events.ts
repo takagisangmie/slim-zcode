@@ -109,7 +109,7 @@ export function applySessionEventToState(
         setLiveModelText: handlers.setLiveModelText,
         setMessages: handlers.setMessages,
         setStatus: handlers.setStatus,
-      });
+      }, copy);
       break;
     case SessionEventType.StreamRecoveryStarted:
       handlers.setStatus(copy.status.recoveringStream);

@@ -1,6 +1,7 @@
 import React from "react";
 import type { TuiCopy } from "@zcode/i18n";
 import type { ThoughtTranscriptPart } from "./app-model.js";
+import { displayWidth, truncateDisplay } from "./app-terminal-width.js";
 import { palette } from "./app-model.js";
 import { DEFAULT_TUI_COPY } from "./app-locale.js";
 
@@ -16,9 +17,11 @@ const EXPANDED_MARKER = "-";
 export function ThoughtTranscriptPartView({
   copy = DEFAULT_TUI_COPY,
   part,
+  terminalWidth = 100,
 }: {
   copy?: TuiCopy;
   part: ThoughtTranscriptPart;
+  terminalWidth?: number;
 }): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
   return h(ThoughtTranscriptPartFrame, {
@@ -26,6 +29,7 @@ export function ThoughtTranscriptPartView({
     expanded,
     onToggle: () => setExpanded((current) => !current),
     part,
+    terminalWidth,
   });
 }
 
@@ -34,14 +38,25 @@ export function ThoughtTranscriptPartFrame({
   expanded,
   onToggle,
   part,
+  terminalWidth = 100,
 }: {
   copy?: TuiCopy;
   expanded: boolean;
   onToggle: () => void;
   part: ThoughtTranscriptPart;
+  terminalWidth?: number;
 }): React.ReactElement {
   const label = thoughtPlaceholderLabel(part, copy);
   const marker = expanded ? EXPANDED_MARKER : COLLAPSED_MARKER;
+  const header = marker + " " + label;
+  const prefix = header + ": ";
+  const text = expanded ? "" : part.text.trim();
+  // Read only the relevant edge of a long thought on each streaming update.
+  const line = part.status === "thinking"
+    ? text.slice(Math.max(text.lastIndexOf("\n"), text.lastIndexOf("\r")) + 1)
+    : text.split(/[\r\n]/u, 1)[0] ?? "";
+  const snippet = line.replace(/[\s\x00-\x1f\x7f]+/gu, " ").trim();
+  const limit = Math.max(12, terminalWidth - displayWidth(prefix) - 4);
 
   return h(
     "box",
@@ -59,9 +74,9 @@ export function ThoughtTranscriptPartFrame({
       "text",
       {
         selectable: false,
-        style: { fg: part.status === "thinking" ? palette.accent : palette.muted },
+        style: { fg: part.status === "thinking" ? palette.accent : palette.muted, height: 1, wrapMode: "none" },
       },
-      `${marker} ${label}`,
+      snippet ? prefix + truncateDisplay(snippet, limit) : header,
     ),
     ...(expanded
       ? [

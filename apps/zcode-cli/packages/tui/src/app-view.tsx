@@ -14,7 +14,7 @@ import { FileMentionPanel } from "./app-file-mention-panel.js";
 import type { FileMentionState } from "./app-file-mentions.js";
 import { EffortSuggestionPanel } from "./app-effort-suggestion-panel.js";
 import { InputPane, type PromptInputEditor } from "./app-input-pane.js";
-import { InputActiveStatus } from "./app-input-status.js";
+import { activeTurnActivity, InputActiveStatus } from "./app-input-status.js";
 import { QueuedInputPanel } from "./app-queued-inputs.js";
 import { ModeSuggestionPanel } from "./app-mode-suggestion-panel.js";
 import { ModelSuggestionPanel } from "./app-model-suggestion-panel.js";
@@ -58,6 +58,7 @@ export function AppView(props: {
   activeTurnId?: TurnId;
   approvalQueue: ApprovalPrompt[];
   busy: boolean;
+  swarmWorking?: number;
   cacheStats?: CacheStats;
   contextUsage: ContextUsage;
   copy: ReturnType<typeof import("@zcode/i18n").getZCodeCopy>["tui"];
@@ -128,6 +129,16 @@ export function AppView(props: {
   const queuedInputs = props.queuedInputs ?? [];
   const composerSelection = props.selection?.placement === "composer" ? props.selection : undefined;
   const actionSelection = props.selection && !composerSelection ? props.selection : undefined;
+  // Keep elapsed time continuous when an approval or selection replaces the composer.
+  const startedAt = React.useMemo(() => props.busy ? performance.now() : undefined, [props.busy]);
+  const status = props.busy
+    ? props.approvalQueue[0]
+      ? props.copy.status.permissionRequested(props.approvalQueue[0].request.toolName)
+      : activeTurnActivity(props.messages, props.status, props.copy)
+    : undefined;
+  const activity = props.swarmWorking
+    ? [props.copy.status.swarmWorking(props.swarmWorking), status].filter(Boolean).join(" · ")
+    : status;
   const sidebar = props.sidebarLayout.visible
     ? h(Sidebar, {
         subagents: props.subagents,
@@ -207,6 +218,9 @@ export function AppView(props: {
               selection: actionSelection,
             })
           : h(ComposerInputArea, {
+              swarmWorking:props.swarmWorking,
+              activity,
+              startedAt,
               focused: !readOnly,
               busy: props.busy,
               contentWidth: actionPanelContentWidth,
@@ -233,13 +247,26 @@ export function AppView(props: {
               submitValue: readOnly ? () => {} : props.submitValue,
               thoughtLevel: props.thoughtLevel,
             }),
+      props.busy && (props.approvalQueue[0] || actionSelection)
+        ? h(InputActiveStatus, {
+            active: true,
+            activity,
+            startedAt,
+            contentWidth: actionPanelContentWidth,
+            contextUsage: props.contextUsage,
+            copy: props.copy,
+          })
+        : null,
     ),
   );
 }
 
 export function ComposerInputArea(props: {
+  activity?: string;
+  startedAt?: number;
   focused?: boolean;
   busy: boolean;
+  swarmWorking?: number;
   contentWidth: number;
   contextUsage: ContextUsage;
   copy: ReturnType<typeof import("@zcode/i18n").getZCodeCopy>["tui"];
@@ -334,7 +361,9 @@ export function ComposerInputArea(props: {
       value: props.draft,
     }),
     h(InputActiveStatus, {
-      active: props.busy,
+      active: props.busy || !!props.swarmWorking,
+      activity: props.activity,
+      startedAt: props.startedAt,
       contentWidth: props.contentWidth,
       contextUsage: props.contextUsage,
       copy: props.copy,

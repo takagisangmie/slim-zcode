@@ -1,7 +1,7 @@
 export type SlashCommand =
   | {
       args: string;
-      name: "compact";
+      name: "compact" | "swarm";
       rawName: string;
       type: "known";
     }

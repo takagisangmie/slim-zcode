@@ -149,6 +149,7 @@ export type RevokeWorkspaceHookTrustInput =
 export type ZCodeAppRuntimeConfigInput = AgentRuntimeConfig;
 
 export interface ZCodeAppOptions {
+  onSwarmWorking?: (count: number) => void;
   /** 独立 CLI 的配置菜单编辑输入默认值；其他装配保留显式 Session 配置语义。 */
   modelSelectionMode?: "cli-default";
   /** 仅独立 TUI/headless 入口开启；不得由模型或项目配置指定。 */
@@ -365,6 +366,7 @@ export interface SetLocaleResult {
 }
 
 export interface ZCodeApp {
+  waitForSwarm?: (signal: AbortSignal) => Promise<void>;
   readonly sessionId: SessionId;
   readonly traceId: string;
   readonly runtime: AgentRuntime;

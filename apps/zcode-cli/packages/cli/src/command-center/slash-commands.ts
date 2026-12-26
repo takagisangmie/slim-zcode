@@ -47,10 +47,10 @@ export function parseSlashCommand(input: string): SlashCommand | null {
   ).toLowerCase();
   const args = commandEnd === -1 ? "" : trimmed.slice(commandEnd + 1).trim();
 
-  if (rawName === "compact") {
+  if (rawName === "swarm" || rawName === "compact") {
     return {
       args,
-      name: "compact",
+      name: rawName,
       rawName,
       type: "known",
     };

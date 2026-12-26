@@ -200,6 +200,10 @@ export function createCommandCenter(deps: CommandCenterDeps): TuiSubmitPrompt {
         };
       }
 
+      if (command.name === "swarm") {
+        const app = await deps.getApp();
+        return attachCurrentSessionMetadata(await app.submitPrompt("/swarm " + command.args, options), deps, app);
+      }
       if (command.name === "compact") {
         const app = await deps.getApp();
         const prompt = command.args ? `/compact ${command.args}` : "/compact";

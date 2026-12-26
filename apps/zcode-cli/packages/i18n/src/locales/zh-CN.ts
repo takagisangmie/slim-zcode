@@ -27,7 +27,7 @@ export const zhCN: ZCodeCopy = {
 
 选项:
   -h, --help                   显示帮助
-  -v, --version                显示版本 (slim-zcode 4.2.0-slim.12)
+  -v, --version                显示版本 (slim-zcode 4.2.0-slim.14)
   -p, --print, --prompt <text> 无头运行单次 prompt（支持布尔标志+位置参数或 stdin）
   -provider, --provider <type> Provider 协议：anthropic、openai 或 responses
   -m, --model <id>             覆盖模型 ID（或 ANTHROPIC_MODEL / ZCODE_MODEL）
@@ -80,7 +80,7 @@ Slash Commands:
       enabled: "开启",
     },
     input: {
-      activeStatusHint: "esc to interrupt",
+      activeStatusHint: "按 Esc 中断",
       busyPlaceholder: "输入内容会排队",
       placeholder: "输入提示词",
       queuedMore: (count) => `还有 ${count} 条排队中`,
@@ -267,6 +267,9 @@ Slash Commands:
       compacting: "正在压缩上下文...",
       interruptedStreamDiscarded: "已丢弃中断的模型流。",
       modelCalling: "正在调用模型...",
+      writing: "正在回复...",
+      preparingTool: (toolName) => "正在准备 " + toolName + "...",
+      swarmWorking: (count) => "协作中 " + count + " 名成员",
       permissionRequested: (toolName) => `正在请求 ${toolName} 权限。`,
       permissionResolved: (toolName) => `${toolName} 权限已处理。`,
       ready: "就绪。",
@@ -304,7 +307,7 @@ Slash Commands:
         user: "User",
       },
       thought: {
-        complete: "思考",
+        complete: "已思考",
         thinking: "思考中...",
       },
       title: "对话",

@@ -216,6 +216,9 @@ export interface TuiCopy {
     compacting: string;
     interruptedStreamDiscarded: string;
     modelCalling: string;
+    writing: string;
+    preparingTool(toolName: string): string;
+    swarmWorking(count: number): string;
     permissionRequested(toolName: string): string;
     permissionResolved(toolName: string): string;
     ready: string;

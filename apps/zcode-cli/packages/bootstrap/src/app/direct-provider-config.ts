@@ -193,7 +193,8 @@ export function applyDirectProviderConfigOverlay(
         type: direct.apiType,
         baseUrl: direct.baseUrl,
       }),
-      builtinModelIds,
+      builtinModelIds: [...new Set([...builtinModelIds,
+        ...(env.ZCODE_SWARM_MODELS ?? "").split(",").map(id => id.trim()).filter(Boolean)])],
     });
     const hasTemplate = snapshot.zcodeBuiltinProviderTemplates?.has(direct.providerId) ?? false;
     personalProviders = personalProviders.setRule({

@@ -95,6 +95,7 @@ export const runTuiCommand = async (
         workspaceDirectory,
         noColor: options.noColor,
         readClipboardImage: deps.readClipboardImage ?? createNodeClipboardImageReader(),
+        subscribeSwarm: promptHandler.subscribeSwarm,
         listModelOptions: promptHandler.listModelOptions,
         listWorkspacePathSuggestions: createWorkspacePathSuggestionProvider({
           workspaceDirectory,

@@ -231,3 +231,6 @@ export type {
 export { LogLevel, SessionEventType } from "@zcode/contracts";
 
 export { normalizeGenUiInput } from "./agent/message-history.js";
+
+export * from "./swarm/engine.js";
+export { installSwarm } from "./swarm/tools.js";

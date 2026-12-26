@@ -1,6 +1,6 @@
 import type { TuiCopy } from "@zcode/i18n";
 import React from "react";
-import type { ContextUsage } from "./app-model.js";
+import type { ContextUsage, Message, ToolTranscriptPart } from "./app-model.js";
 import { DEFAULT_TUI_COPY } from "./app-locale.js";
 import { palette } from "./app-model.js";
 import { modelDisplayParts } from "./app-model-ref.js";
@@ -32,38 +32,74 @@ type InputComposerStatusParts = {
   thought: string;
 };
 
-export function InputActiveStatus({
-  active,
-  contentWidth,
-  contextUsage,
-  copy = DEFAULT_TUI_COPY,
-  frameMs,
-}: {
-  active: boolean;
+type ActiveStatusOptions = {
+  activity?: string;
   contentWidth?: number;
   contextUsage?: ContextUsage;
+  elapsedMs?: number;
+  startedAt?: number;
+};
+
+function singleLine(text: string): string {
+  return text.replace(/[\s\x00-\x1f\x7f]+/gu, " ").trim();
+}
+
+function toolActivity(tool: ToolTranscriptPart): string {
+  const name = singleLine(tool.toolName);
+  const title = singleLine(tool.title ?? "");
+  const detail = tool.detailLines.find((line) => line.trim()) ?? "";
+  const description = title && title !== name
+    ? (title.startsWith(name + " ") ? title.slice(name.length + 1) : title)
+    : singleLine(detail).replace(/^(?:command|description|file_path|argv):\s*/iu, "");
+  if (description.startsWith(name + ":")) return description;
+  return description ? name + ": " + description : name;
+}
+
+// Inspect just the most recent assistant response, never a stale tool from a prior turn.
+export function activeTurnActivity(messages: readonly Message[], status: string, copy: TuiCopy): string {
+  const latest = messages.findLast((item) => item.role === "agent" || item.role === "user");
+  const running = latest?.role === "agent"
+    ? latest.parts?.filter((part): part is ToolTranscriptPart => part.type === "tool" && part.status === "running")
+    : undefined;
+  const tool = running?.at(-1);
+  if (tool && running) {
+    return toolActivity(tool) + (running.length > 1 ? " (+" + (running.length - 1) + ")" : "");
+  }
+  const text = singleLine(status);
+  return !text || text === copy.status.ready || text === "Thinking..." ? copy.status.thinking : text;
+}
+
+export function formatActiveElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m" + String(seconds % 60).padStart(2, "0") + "s";
+}
+
+export function InputActiveStatus({
+  active,
+  copy = DEFAULT_TUI_COPY,
+  frameMs,
+  ...options
+}: ActiveStatusOptions & {
+  active: boolean;
   copy?: TuiCopy;
   frameMs?: number;
 }): React.ReactElement {
   if (frameMs !== undefined || !active) {
-    return inputActiveStatusRow(copy, active ? spinnerFrame(frameMs ?? 0) : undefined, {
-      contentWidth,
-      contextUsage,
-    });
+    return inputActiveStatusRow(copy, active ? spinnerFrame(frameMs ?? 0) : undefined, options);
   }
-  return h(InputActiveStatusContent, { contentWidth, contextUsage, copy });
+  return h(InputActiveStatusContent, { copy, ...options });
 }
 
-function InputActiveStatusContent({
-  contentWidth,
-  contextUsage,
-  copy,
-}: {
-  contentWidth?: number;
-  contextUsage?: ContextUsage;
+function InputActiveStatusContent({ copy, ...options }: ActiveStatusOptions & {
   copy: TuiCopy;
 }): React.ReactElement {
-  return inputActiveStatusRow(copy, useSpinnerFrame(true), { contentWidth, contextUsage });
+  // Reuse the spinner's clock. Unmounting this child when idle cancels the only interval.
+  const [mountedAt] = React.useState(() => performance.now());
+  const frame = useSpinnerFrame(true);
+  return inputActiveStatusRow(copy, frame, {
+    ...options,
+    elapsedMs: options.elapsedMs ?? performance.now() - (options.startedAt ?? mountedAt),
+  });
 }
 
 export function InputComposerStatus({
@@ -85,22 +121,27 @@ export function InputComposerStatus({
 export function inputActiveStatusRow(
   copy: TuiCopy,
   frame?: string,
-  options: { contentWidth?: number; contextUsage?: ContextUsage } = {},
+  options: ActiveStatusOptions = {},
 ): React.ReactElement {
-  const contextBadge = fitStatusContextBadge(
-    inputContextUsageBadge(options.contextUsage),
-    activeStatusContextBadgeWidth({
-      contentWidth: options.contentWidth,
-      copy,
-      frame,
-    }),
-  );
+  const width = normalizeComposerStatusContentWidth(options.contentWidth) - ACTIVE_STATUS_HORIZONTAL_PADDING_WIDTH;
+  const elapsed = formatActiveElapsed(options.elapsedMs ?? 0);
+  const hint = frame ? " · " + copy.input.activeStatusHint : "";
+  const fixed = frame ? displayWidth(frame + " " + elapsed + hint) : 0;
+  const badgeBudget = width - fixed - ACTIVE_STATUS_CONTEXT_SPACER_WIDTH;
+  const contextBadge = fitStatusContextBadge(inputContextUsageBadge(options.contextUsage), badgeBudget);
+  const available = width - fixed - (contextBadge ? displayWidth(contextBadge) + ACTIVE_STATUS_CONTEXT_SPACER_WIDTH : 0);
+  const activity = singleLine(options.activity ?? "") || copy.status.thinking;
+  const count = activity.match(/ \(\+\d+\)$/u)?.[0] ?? "";
+  const budget = available - 1 - displayWidth(count);
+  const summary = budget >= 4 ? truncateDisplay(activity.slice(0, activity.length - count.length), budget) + count + " " : "";
   return h(
     "box",
     {
       style: {
         flexDirection: "row",
         height: ACTIVE_STATUS_HEIGHT,
+        flexShrink: 0,
+        overflow: "hidden",
         paddingLeft: 1,
         width: "100%",
       },
@@ -114,8 +155,8 @@ export function inputActiveStatusRow(
             { style: { fg: palette.accent, flexShrink: 0, width: displayWidth(frame) } },
             frame,
           ),
-          h("text", { style: { fg: palette.muted } }, " "),
-          h("text", { style: { fg: palette.muted } }, copy.input.activeStatusHint),
+          h("text", { style: { fg: palette.text, wrapMode: "none", height: 1 } }, " " + summary + elapsed),
+          h("text", { style: { fg: palette.muted, wrapMode: "none", height: 1 } }, hint),
         )
       : null,
     contextBadge ? h("box", { style: { flexGrow: 1, minWidth: 1 } }) : null,
@@ -191,26 +232,6 @@ function composerStatusMetadataWidth(contentWidth?: number): number {
     COMPOSER_STATUS_MIN_METADATA_WIDTH,
     rowWidth - COMPOSER_STATUS_HORIZONTAL_PADDING_WIDTH,
   );
-}
-
-function activeStatusContextBadgeWidth({
-  contentWidth,
-  copy,
-  frame,
-}: {
-  contentWidth?: number;
-  copy: TuiCopy;
-  frame?: string;
-}): number | undefined {
-  const rowWidth = normalizeComposerStatusContentWidth(contentWidth);
-  const activeHintWidth = frame
-    ? displayWidth(frame) + 1 + displayWidth(copy.input.activeStatusHint)
-    : 0;
-  const activeSpacerWidth = activeHintWidth > 0 ? ACTIVE_STATUS_CONTEXT_SPACER_WIDTH : 0;
-  const availableWidth =
-    rowWidth - ACTIVE_STATUS_HORIZONTAL_PADDING_WIDTH - activeHintWidth - activeSpacerWidth;
-  if (availableWidth < STATUS_MIN_CONTEXT_WIDTH) return undefined;
-  return Math.floor(availableWidth);
 }
 
 function fitStatusContextBadge(

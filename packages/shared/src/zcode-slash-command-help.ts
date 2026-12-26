@@ -34,6 +34,12 @@ export const BUILTIN_ZCODE_SLASH_COMMAND_HELP_ENTRIES: readonly BuiltinZCodeSlas
     usage: "/logout",
   },
   {
+    details: ["status | board [channel] [since] | post <message> | add <name> <brief> | model <name|all> <model> | kill <name|all> | title <title>"],
+    name: "swarm",
+    summary: "Coordinate named workers on a shared board. 多代理协作与共享消息板。",
+    usage: "/swarm [goal|command]",
+  },
+  {
     details: ["Runs the core manual compaction path and forwards optional summary instructions."],
     name: "compact",
     summary: "Compact the current conversation with optional instructions.",

@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root = Path(__file__).resolve().parents[1]
@@ -211,15 +212,26 @@ class Mock(BaseHTTPRequestHandler):
 
         send("message_start", message=dict(id=f"msg_{len(requests)}", type="message", role="assistant",
             model=req["model"], content=[], stop_reason=None, usage=dict(input_tokens=11000, output_tokens=0)))
+        index = 0
+        if last[-1].get("text") == "hello":
+            # Hold the live thought long enough to observe a timer transition.
+            send("content_block_start", index=0, content_block=dict(type="thinking", thinking=""))
+            send("content_block_delta", index=0, delta=dict(type="thinking_delta",
+                thinking="核对项目配置\n\n正在检查文件路径  LIVE_CHECK\n"))
+            time.sleep(1.65)
+            send("content_block_delta", index=0, delta=dict(type="signature_delta", signature="mock-signature"))
+            send("content_block_stop", index=0)
+            index = 1
+            time.sleep(.28)
         if tool:
-            send("content_block_start", index=0, content_block=dict(type="tool_use", name=tool[0], input={}, id=f"call_{len(requests)}"))
-            send("content_block_delta", index=0, delta=dict(type="input_json_delta", partial_json=json.dumps(tool[1])))
+            send("content_block_start", index=index, content_block=dict(type="tool_use", name=tool[0], input={}, id=f"call_{len(requests)}"))
+            send("content_block_delta", index=index, delta=dict(type="input_json_delta", partial_json=json.dumps(tool[1])))
         else:
-            send("content_block_start", index=0, content_block=dict(type="text", text=""))
+            send("content_block_start", index=index, content_block=dict(type="text", text=""))
             for part in [reply[:6], reply[6:]]:
-                send("content_block_delta", index=0, delta=dict(type="text_delta", text=part))
+                send("content_block_delta", index=index, delta=dict(type="text_delta", text=part))
                 time.sleep(0.15)
-        send("content_block_stop", index=0)
+        send("content_block_stop", index=index)
         send("message_delta", delta=dict(stop_reason="tool_use" if tool else "end_turn", stop_sequence=None), usage=dict(output_tokens=32))
         send("message_stop")
 
@@ -228,16 +240,79 @@ def last_content(index):
     return requests[index]["messages"][-1]["content"]
 
 
+def visible_lines(data):
+    """Replay OpenTUI's positioned writes during the first, non-scrolling turn.
+
+    A spinner update can land between two chunks of the same reply and an elapsed
+    second may be a one-cell patch. Inspect the rows instead of concatenating VT.
+    """
+    rows = {}
+    row = col = 1
+    dirty = set()
+    for match in re.finditer(r"\x1b\[([0-?]*)([ -/]*)([@-~])|\x1b\].*?(?:\x07|\x1b\\)|[^\x1b]+",
+                             bytes(data).decode("utf-8", "replace"), re.S):
+        args, _, cmd = match.groups()
+        if cmd in ("H", "f"):
+            pos = args.split(";")
+            row = int(pos[0] or "1")
+            col = int(pos[1] or "1") if len(pos) > 1 else 1
+        elif cmd == "J" and args == "2":
+            rows.clear()
+            dirty.clear()
+        elif cmd == "l" and args == "?2026":
+            for changed in dirty:
+                yield changed, "".join(rows[changed]).rstrip()
+            dirty.clear()
+        elif cmd is None and not match[0].startswith("\x1b"):
+            line = rows.setdefault(row, [" "] * 124)
+            for char in match[0]:
+                if char == "\r":
+                    col = 1
+                elif char == "\n":
+                    row += 1
+                    line = rows.setdefault(row, [" "] * 124)
+                elif char >= " " and 1 <= col <= len(line):
+                    dirty.add(row)
+                    line[col - 1] = char
+                    col += 1
+                    if unicodedata.east_asian_width(char) in ("W", "F") and col <= len(line):
+                        line[col - 1] = ""
+                        col += 1
+    for changed in dirty:
+        yield changed, "".join(rows[changed]).rstrip()
+
+
 def interactive(c):
     start = time.monotonic()
     c.expect("MCP servers configured", timeout=300)
     print("ready in %.2fs" % (time.monotonic() - start), flush=True)
     assert all(ch in text(c.data) for ch in "█─╭")
+    start = len(c.data)
     c.enter("hello", "SUCCESS1")
+    progress = text(c.data[start:])
+    assert "正在检查文件路径 LIVE_CHECK" in progress, progress[-1600:]
+    assert "核对项目配置" in progress and progress.index("LIVE_CHECK") < progress.index("核对项目配置")
+    if conpty_path:
+        lines = list(visible_lines(c.data[start:]))
+        bar = [(y, line) for y, line in lines if "esc to interrupt" in line]
+        assert any("Thinking... 0s · esc to interrupt" in line for _, line in bar), bar
+        assert any(re.search(r"Thinking\.\.\. [1-9]\d*s · esc to interrupt", line) for _, line in bar), bar
+        live = next(y for y, line in lines if "+ Thinking...: 正在检查文件路径 LIVE_CHECK" in line)
+        assert any(y == live and "+ Thought: 核对项目配置" in line for y, line in lines)
+        assert any("Hello 你好 世界 SUCCESS1" in line for _, line in lines)
+        print("Elapsed second and same-row CJK thought transition verified", flush=True)
+    assert "before a new phase or every few tool batches" in str(requests[0]["system"])
+    print("PASS live CJK thought, completed topic, activity and interrupt hint", flush=True)
+    time.sleep(.6)
+    idle = len(c.data)
+    time.sleep(1.3)
+    assert len(c.data) == idle, text(c.data[idle:])[-200:]
+    print("PASS post-turn idle 1300 ms, zero bytes", flush=True)
     c.enter("你好", "SUCCESS2")
+    assert requests[0]["system"] == requests[1]["system"]
     assert last_content(0)[-1]["text"] == "hello"
     assert last_content(1)[-1]["text"] == "你好"
-    assert "Hello 你好 世界" in text(c.data)
+    assert "Hello 你好 世界" in re.sub("[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]", "", text(c.data))
     c.enter("READ_SAMPLE", "SUCCESS4")
     assert "READ_OK 测试" in str(last_content(3))
 

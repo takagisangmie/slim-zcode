@@ -25,6 +25,7 @@ import {
   projectMessagesForMediaBudget,
   readRawFinishReason,
 } from "../helpers/index.js";
+import { swarmRole } from "../../swarm/tools.js";
 import type { RunModelTextRequestOptions, RuntimeModelTextResult } from "../types.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { modelRequestTokenLimitLogContext } from "./model-token-limits.js";
@@ -70,6 +71,15 @@ export async function runModelTextRequest(
   // 闲时 turn 只覆盖了父 runtime 的默认模型，foreground child 重新建
   // request 时仍读取 session 配置，导致 provider options/capability 与本轮模型分叉。
   // turn 快照存在时必须整体采用快照，不能用 `??` 回退到用户模型的字段。
+  const role = swarmRole(this);
+  if (role) {
+    const messages = [...options.messages];
+    const first = messages[0];
+    if (first?.role === "system" && typeof first.content === "string") {
+      messages[0] = {...first, content:first.content + "\n\n" + role};
+    } else messages.unshift({role:"system",content:role});
+    options = {...options, messages};
+  }
   const mediaPathMessages = await projectMessagesWithMediaAttachmentPaths(
     options.messages,
     this.artifactStore,

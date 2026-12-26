@@ -341,6 +341,7 @@ export type TuiOptions = {
   listModelOptions?: () => Promise<readonly TuiModelOption[]>;
   slashCommands?: readonly TuiSlashCommandSuggestion[];
   submitPrompt: TuiSubmitPrompt;
+  subscribeSwarm?: (sink: (count:number) => void) => () => void;
   subscribeSessionEvents?: TuiSubscribeSessionEvents;
   subscribeThemeMode?: (listener: (mode: UiThemeMode) => void) => () => void;
   setTerminalBackgroundColor?: (color: string) => void;

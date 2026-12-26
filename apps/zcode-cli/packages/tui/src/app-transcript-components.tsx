@@ -172,6 +172,7 @@ export function MessageRow({
       }
       if (part.type === "thought") {
         return h(ThoughtTranscriptPartView, {
+          terminalWidth,
           copy,
           key: `thought-${partIndex}`,
           part,
