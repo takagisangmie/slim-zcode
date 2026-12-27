@@ -63,7 +63,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.14` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.15` | — |
 
 ## Conversation ID
 
@@ -78,7 +78,9 @@ Start a team with `/swarm review the release and test the installer` in the TUI 
 - `/swarm` or `/swarm status` shows the roster. `/swarm title <title>` renames the board.
 - `/swarm add reader <brief>` starts a worker in your directory. `/swarm post @reader <message>` wakes that worker. Use @all for all idle members. Posts and assignments are public within the team. `/swarm board [channel] [since]` reads posts after a sequence number.
 - `/swarm model <name|prefix-*|all> <model>` changes the next model. Use coordinator for the leader. List extra direct-provider model IDs in ZCODE_SWARM_MODELS separated by commas. ZCODE_SWARM_MAX_WORKERS defaults to 8, with up to three worker levels.
-- `/swarm kill <name|all>` cancels workers permanently. The model can request inherit (same files), share (detached Git worktree) or branch (new swarm branch). Both isolated modes start from committed HEAD and require Git. Kill removes isolated worktrees **including uncommitted changes**. Preserve wanted edits before killing. Commits on named branches remain.
+- `/swarm kill <name|all>` cancels workers permanently. Kill removes isolated worktrees **including uncommitted changes**. Preserve wanted edits before killing. Commits on named branches remain.
+
+Use the default **inherit** for reading, analysis and non-Git directories. Workers use the caller's files directly. For isolated edits, **share** creates a detached worktree and **branch** creates a new branch, both from committed HEAD. Outside a Git checkout or before the first commit, share returns a warning and runs in the caller's directory. Branch fails with instructions to retry using inherit. Killing an inherited worker leaves its directory in place.
 
 The board lives under CLI state outside the checkout. Resume restores non-killed members as stopped. Mention them to continue. Print mode waits for dispatched workers before exiting.
 

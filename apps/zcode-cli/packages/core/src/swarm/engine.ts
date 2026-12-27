@@ -30,7 +30,8 @@ export interface SwarmState {
 export interface SwarmHost {
   save(state: SwarmState): void;
   run(worker: SwarmWorker, prompt: string, signal: AbortSignal): Promise<string>;
-  checkout(parentDir: string, mode: WorkspaceMode, id: string): string;
+  hasGitHead(parentDir: string): boolean;
+  checkout(parentDir: string, mode: Exclude<WorkspaceMode, "inherit">, id: string): string;
   remove(worker: SwarmWorker): void;
   models(): string[];
   currentModel?(): string;
@@ -103,7 +104,6 @@ export class SwarmEngine {
     const live = this.state.members.filter((w) => w.state !== "killed").length;
     if (!Number.isSafeInteger(count) || count < 1 || count + live > this.host.limit)
       throw new Error("Invalid shard count or swarm worker limit exceeded");
-    const mode = input.workspace ?? "inherit";
     const inherited =
       caller === coordinator ? this.host.currentModel?.() || parent.model : parent.model;
     const model = input.model ? this.host.resolve(input.model) : inherited;
@@ -117,6 +117,23 @@ export class SwarmEngine {
       if (!brief) throw new Error("A worker brief or task is required");
       return { name, brief };
     });
+    // Resolve once per batch. Both persisted ownership and cleanup must use the effective mode.
+    let mode = input.workspace ?? "inherit";
+    const warnings: string[] = [];
+    if (mode !== "inherit" && !this.host.hasGitHead(parent.workspaceDir)) {
+      if (mode === "branch") {
+        throw new Error(
+          'workspace="branch" requires a Git repository with HEAD at ' +
+            parent.workspaceDir +
+            '. Retry with workspace="inherit" (or omit workspace) to work directly in the current directory.',
+        );
+      }
+      mode = "inherit";
+      warnings.push(
+        parent.workspaceDir +
+          " is not a Git repository with HEAD. The swarm fell back from share to inherit. Edits affect the caller's files directly.",
+      );
+    }
     const workers: SwarmWorker[] = [];
     try {
       for (const { name } of plan) {
@@ -128,20 +145,29 @@ export class SwarmEngine {
           depth,
           model,
           workspaceMode: mode,
-          workspaceDir: this.host.checkout(parent.workspaceDir, mode, sessionId),
+          workspaceDir:
+            mode === "inherit"
+              ? parent.workspaceDir
+              : this.host.checkout(parent.workspaceDir, mode, sessionId),
           state: "stopped",
           forkSessionId,
         });
       }
     } catch (error) {
-      for (const w of workers.reverse()) this.host.remove(w);
+      for (const w of workers.reverse()) this.releaseWorkspace(w);
       throw error;
     }
+    const title = input.title?.trim();
+    if (caller === coordinator && this.state.title === "Swarm" && title) this.state.title = title;
     this.state.members.push(...workers);
     // Each assignment wakes only its owner, even if the brief references another shard.
     for (const { name, brief } of plan)
       this.publish(caller, "@" + name + " " + brief, "main", name);
-    return { added: workers.map((w) => w.name) };
+    return { added: workers.map((w) => w.name), ...(warnings.length ? { warnings } : {}) };
+  }
+
+  private releaseWorkspace(worker: SwarmWorker) {
+    if (worker.workspaceMode !== "inherit") this.host.remove(worker);
   }
 
   async manage(caller: string, input: SwarmAction) {
@@ -205,7 +231,7 @@ export class SwarmEngine {
         const job = this.jobs.get(w.name);
         if (job && w.name === caller) continue; // self cancellation unwinds through the job's finally
         await job?.done;
-        if (!job) this.host.remove(w);
+        if (!job) this.releaseWorkspace(w);
       }
     } else throw new Error("Expected model id or valid action");
     this.changed();
@@ -272,7 +298,7 @@ export class SwarmEngine {
         summary = "Stopped: " + (error instanceof Error ? error.message : String(error));
       } finally {
         this.jobs.delete(w.name);
-        if (w.state === "killed") this.host.remove(w);
+        if (w.state === "killed") this.releaseWorkspace(w);
         else {
           w.state = this.closing || failed ? "stopped" : "waiting";
           const reported = this.state.posts

@@ -13,7 +13,8 @@ function setup(overrides: Partial<SwarmHost> = {}, saved?: SwarmState) {
     limit: 8,
     save: vi.fn(),
     run: vi.fn(async () => "done"),
-    checkout: vi.fn((dir, mode, id) => (mode === "inherit" ? dir : id)),
+    hasGitHead: vi.fn(() => true),
+    checkout: vi.fn((_dir, _mode, id) => id),
     remove: vi.fn(),
     models: () => ["default", "other"],
     resolve: (id) => id,
@@ -27,6 +28,121 @@ function setup(overrides: Partial<SwarmHost> = {}, saved?: SwarmState) {
 }
 
 describe("session swarm", () => {
+  it("resolves a missing HEAD once per batch and never cleans up the caller directory", async () => {
+    const { engine, state, host } = setup({ hasGitHead: vi.fn(() => false) });
+    state.title = "Swarm";
+    const result = await engine.manage("coordinator", {
+      action: "add",
+      name: "triage",
+      brief: "inspect",
+      workspace: "share",
+      n: 2,
+      title: "  Analysis  ",
+    });
+    expect(result).toEqual({
+      added: ["triage-1", "triage-2"],
+      warnings: [expect.stringContaining("fell back from share to inherit")],
+    });
+    expect(state.title).toBe("Analysis");
+    expect(host.hasGitHead).toHaveBeenCalledExactlyOnceWith("cwd");
+    expect(host.checkout).not.toHaveBeenCalled();
+    await engine.drain();
+    expect(host.run).toHaveBeenCalledTimes(2);
+    for (const worker of state.members)
+      expect(worker).toMatchObject({
+        workspaceMode: "inherit",
+        workspaceDir: "cwd",
+        state: "waiting",
+      });
+    const resumed = setup({}, structuredClone(state));
+    await resumed.engine.manage("coordinator", { action: "kill", name: "all" });
+    expect(resumed.host.remove).not.toHaveBeenCalled();
+    expect(resumed.state.members.every((w) => w.state === "killed")).toBe(true);
+  });
+
+  it("cancels a running share fallback without removing the caller's files", async () => {
+    const { engine, host, state } = setup({
+      hasGitHead: () => false,
+      run: (_worker, _prompt, signal) =>
+        new Promise((resolve) => signal.addEventListener("abort", () => resolve("cancelled"))),
+    });
+    await engine.manage("coordinator", {
+      action: "add",
+      name: "triage-s01",
+      brief: "inspect",
+      workspace: "share",
+    });
+    expect(state.members[0]?.state).toBe("working");
+    await engine.manage("coordinator", { action: "kill", name: "triage-s01" });
+    expect(state.members[0]?.state).toBe("killed");
+    expect(host.checkout).not.toHaveBeenCalled();
+    expect(host.remove).not.toHaveBeenCalled();
+  });
+
+  it("rejects branch without HEAD before any assignment and recommends inherit", async () => {
+    const { engine, state, host } = setup({ hasGitHead: () => false });
+    state.title = "Swarm";
+    await expect(
+      engine.manage("coordinator", {
+        action: "add",
+        name: "one",
+        brief: "inspect",
+        workspace: "branch",
+        title: "should not stick",
+      }),
+    ).rejects.toThrow(/branch.*Git repository with HEAD.*cwd.*workspace="inherit"/);
+    expect(state).toMatchObject({ title: "Swarm", members: [], posts: [] });
+    expect(host.checkout).not.toHaveBeenCalled();
+    expect(host.run).not.toHaveBeenCalled();
+    expect(host.remove).not.toHaveBeenCalled();
+  });
+
+  it("uses the immediate parent directory and skips Git for inherit", async () => {
+    const { engine, host, state } = setup({ hasGitHead: vi.fn((dir) => dir === "cwd") });
+    await engine.manage("coordinator", {
+      action: "add",
+      name: "parent",
+      brief: "inspect",
+      workspace: "branch",
+      title: "keep old",
+    });
+    const parent = state.members[0]!;
+    expect(state.title).toBe("test");
+    const result = await engine.manage("parent", {
+      action: "add",
+      name: "child",
+      brief: "read",
+      workspace: "share",
+    });
+    expect(result).toMatchObject({ warnings: [expect.stringContaining(parent.workspaceDir)] });
+    expect(state.members[1]).toMatchObject({
+      workspaceDir: parent.workspaceDir,
+      workspaceMode: "inherit",
+    });
+    await engine.manage("parent", { action: "add", name: "reader", brief: "read" });
+    expect(host.hasGitHead).toHaveBeenCalledTimes(2);
+    await engine.drain();
+    await engine.manage("coordinator", { action: "kill", name: "all" });
+    expect(host.remove).toHaveBeenCalledExactlyOnceWith(parent);
+  });
+
+  it.each(["share", "branch"] as const)("retains %s with a Git HEAD", async (workspace) => {
+    const { engine, host, state } = setup();
+    const result = await engine.manage("coordinator", {
+      action: "add",
+      name: "edit",
+      brief: "edit",
+      workspace,
+    });
+    expect(result).toEqual({ added: ["edit"] });
+    const worker = state.members[0]!;
+    expect(worker.workspaceMode).toBe(workspace);
+    expect(host.checkout).toHaveBeenCalledExactlyOnceWith("cwd", workspace, worker.sessionId);
+    await engine.drain();
+    await engine.manage("coordinator", { action: "kill", name: "edit" });
+    expect(host.remove).toHaveBeenCalledExactlyOnceWith(worker);
+  });
+
   it("reserves all shards before dispatch, inherits model and forks history", async () => {
     const { engine, state, host } = setup();
     await engine.manage("coordinator", {

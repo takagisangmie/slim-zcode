@@ -63,7 +63,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.14` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.15` | — |
 
 ## 会话标识
 
@@ -78,7 +78,9 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 - /swarm 或 /swarm status 查看成员。/swarm title <标题> 重命名消息板。
 - /swarm add reader <任务> 在当前目录启动成员。/swarm post @reader <消息> 唤醒指定成员，@all 唤醒全部空闲成员。任务和消息在团队内公开。/swarm board [频道] [序号] 查看该序号之后的消息。
 - /swarm model <名字|前缀-*|all> <模型> 为下轮切换模型。协调者名称为 coordinator。直连时可用 ZCODE_SWARM_MODELS 配置逗号分隔的额外模型。ZCODE_SWARM_MAX_WORKERS 默认 8，最多嵌套三层。
-- /swarm kill <名字|all> 永久终止成员。inherit 共用当前文件，share 和 branch 分别创建分离 HEAD 的 Git 工作树和新分支工作树，均从已提交的 HEAD 开始。终止会**删除隔离工作树及未提交的修改**，请先保存需要的改动。命名分支上的提交保留。
+- /swarm kill <名字|all> 永久终止成员。终止会**删除隔离工作树及未提交的修改**，请先保存需要的改动。命名分支上的提交保留。
+
+只读、分析任务和非 Git 目录请使用默认的 **inherit**，成员直接使用调用者的文件。需要隔离修改时，**share** 创建分离 HEAD 的工作树，**branch** 创建新分支工作树，两者都从已提交的 HEAD 开始。在非 Git 目录或尚无首次提交的仓库里，share 会返回警告并回退到 inherit，修改直接作用于调用者的文件。branch 会提示改用 inherit 重试。终止继承目录的成员不会删除该目录。
 
 消息板保存在仓库外的 CLI 状态目录中。恢复会话后，未终止的成员处于 stopped 状态，提及名字即可继续。打印模式等待已派发的成员结束才退出。
 

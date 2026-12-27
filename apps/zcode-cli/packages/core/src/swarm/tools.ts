@@ -15,7 +15,12 @@ const schemas = {
     brief: z.string().optional(),
     tasks: z.array(z.string()).optional(),
     n: z.number().int().positive().optional(),
-    workspace: z.enum(["inherit", "share", "branch"]).optional(),
+    workspace: z
+      .enum(["inherit", "share", "branch"])
+      .describe(
+        "Default inherit uses the caller directory for analysis, reads and non-Git projects. For isolated Git edits from HEAD use share (detached) or branch (new branch). Without HEAD, share falls back to inherit with a warning and branch fails.",
+      )
+      .optional(),
     model: z.string().optional(),
     fork: z.string().optional(),
     title: z.string().optional(),
@@ -36,7 +41,7 @@ const schemas = {
 };
 const descriptions = {
   swarm:
-    "Manage the swarm. add requires a lowercase name and brief or tasks (one shard per task). fork copies member history. inherit uses caller cwd, share/branch use separate git worktrees from HEAD. model and kill accept a name, prefix-* or all. Kill discards isolated uncommitted changes.",
+    "Manage the swarm. add requires a lowercase name and brief or tasks (one shard per task). fork copies member history. Default to inherit for read-only work, analysis and all non-Git directories. Use share or branch only for isolated edits in a Git checkout with HEAD. model and kill accept a name, prefix-* or all. Kill discards isolated uncommitted changes.",
   post_message: "Post publicly to #main or a named channel. @name and @all wake idle workers.",
   read_board:
     "Read public swarm posts after a sequence, optionally filtering by channel, mentions or sequence IDs.",

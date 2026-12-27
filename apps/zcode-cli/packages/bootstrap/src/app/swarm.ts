@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createChildTraceContext, type SessionId, type TraceContext } from "@zcode/contracts";
@@ -53,8 +53,37 @@ export function createAppSwarm(
         renameSync(path + ".tmp", path);
         appOptions.onSwarmWorking?.(snapshot.members.filter((w) => w.state === "working").length);
       },
+      hasGitHead(parent) {
+        const probe = spawnSync(
+          "git",
+          [
+            "-C",
+            parent,
+            "rev-parse",
+            "--is-inside-work-tree",
+            "--verify",
+            "--quiet",
+            "HEAD^{commit}",
+          ],
+          { windowsHide: true, encoding: "utf8", env: { ...process.env, LC_ALL: "C" } },
+        );
+        if (
+          (probe.error && "code" in probe.error && probe.error.code === "ENOENT") ||
+          probe.status === 1 ||
+          probe.stderr?.includes("not a git repository")
+        )
+          return false;
+        // Never silently downgrade isolation on an access error or unexpected Git failure.
+        if (probe.error || probe.status !== 0)
+          throw new Error(
+            "Cannot check the Git workspace at " +
+              parent +
+              ": " +
+              (probe.error?.message || probe.stderr?.trim() || "git rev-parse failed"),
+          );
+        return probe.stdout.split(/\s+/)[0] === "true";
+      },
       checkout(parent, mode, id) {
-        if (mode === "inherit") return parent;
         const dir = join(root, id);
         mkdirSync(root, { recursive: true });
         try {
@@ -66,9 +95,7 @@ export function createAppSwarm(
             "HEAD",
           );
         } catch (error) {
-          throw new Error(
-            "Isolated swarm workspace requires a Git checkout with HEAD. " + String(error),
-          );
+          throw new Error("Failed to create an isolated Git worktree. " + String(error));
         }
         return dir;
       },
