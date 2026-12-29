@@ -63,7 +63,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | Start ZCode Protocol NDJSON stdio server | — |
 | `hooks` | Inspect or trust workspace hooks (`hooks trust status\|review\|grant\|revoke`) | — |
 | `skills` / `plugins` / `commands` | Inspect/manage skills, official/local plugins, and custom slash commands | — |
-| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.15` | — |
+| `-v`, `--version` | Print `slim-zcode 4.2.0-slim.16` | — |
 
 ## Conversation ID
 
@@ -83,6 +83,14 @@ Start a team with `/swarm review the release and test the installer` in the TUI 
 Use the default **inherit** for reading, analysis and non-Git directories. Workers use the caller's files directly. For isolated edits, **share** creates a detached worktree and **branch** creates a new branch, both from committed HEAD. Outside a Git checkout or before the first commit, share returns a warning and runs in the caller's directory. Branch fails with instructions to retry using inherit. Killing an inherited worker leaves its directory in place.
 
 The board lives under CLI state outside the checkout. Resume restores non-killed members as stopped. Mention them to continue. Print mode waits for dispatched workers before exiting.
+
+## Browsing long conversations
+
+The TUI initially mounts the last 20 messages, including after /resume. Scroll up at the top, use PageUp or Home, or click the banner to reveal 20 more while keeping your place. Once more than 60 are open, returning to the bottom, pressing End or sending a prompt restores the initial window.
+
+Set ZCODE_TUI_VISIBLE_MESSAGES to the desired initial count (0 mounts all messages) and ZCODE_TUI_LOAD_BATCH to the positive number to reveal at a time. The reset threshold is the larger of 60 and three times the initial count.
+
+Click a tool header to toggle details. Older completed tools start folded. Running, pending, failed and recent tools remain visible. The TUI keeps up to 24 lines or 8 KiB of output, displays up to eight preview lines, and keeps 16 KiB of each completed thought. These display limits leave stored history, model context and compaction unchanged.
 
 ## Following a long run
 

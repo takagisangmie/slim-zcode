@@ -63,7 +63,7 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 | `v4` / `app-server` | 启动 ZCode Protocol NDJSON stdio 服务 | — |
 | `hooks` | 检查或授权工作区 hooks（`hooks trust status\|review\|grant\|revoke`） | — |
 | `skills` / `plugins` / `commands` | 检查或管理技能、内置/本地插件与自定义命令 | — |
-| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.15` | — |
+| `-v`, `--version` | 输出 `slim-zcode 4.2.0-slim.16` | — |
 
 ## 会话标识
 
@@ -83,6 +83,14 @@ export ANTHROPIC_MODEL="claude-sonnet-4-20250514"
 只读、分析任务和非 Git 目录请使用默认的 **inherit**，成员直接使用调用者的文件。需要隔离修改时，**share** 创建分离 HEAD 的工作树，**branch** 创建新分支工作树，两者都从已提交的 HEAD 开始。在非 Git 目录或尚无首次提交的仓库里，share 会返回警告并回退到 inherit，修改直接作用于调用者的文件。branch 会提示改用 inherit 重试。终止继承目录的成员不会删除该目录。
 
 消息板保存在仓库外的 CLI 状态目录中。恢复会话后，未终止的成员处于 stopped 状态，提及名字即可继续。打印模式等待已派发的成员结束才退出。
+
+## 浏览长对话
+
+TUI 初次显示和 /resume 恢复时默认挂载最近 20 条消息。上滑到顶、按 PageUp 或 Home，或点击顶部提示，每次多加载 20 条并保持阅读位置。加载超过 60 条后，滚动到底部、按 End 或发送新提示会恢复初始窗口。
+
+ZCODE_TUI_VISIBLE_MESSAGES 设置初始条数，设为 0 可挂载全部消息。ZCODE_TUI_LOAD_BATCH 设置每批加载的正整数条数。自动收起阈值取 60 和初始条数三倍中的较大值。
+
+点击工具标题可展开或收起详情。较早的已完成工具默认收起，正在执行、等待、出错及最近的工具默认展开。TUI 最多保留 24 行且不超过 8 KiB 的输出，展开时预览前 8 行。每段已完成思考最多保留 16 KiB。这些显示限制不影响持久化历史、模型上下文和压缩逻辑。
 
 ## 查看任务进度
 

@@ -1,3 +1,4 @@
+import { previewTranscript } from "../tui-transcript-preview.js";
 import type { TuiSubmitPrompt } from "@zcode/tui";
 import {
   formatAvailableCommandNames,
@@ -365,7 +366,7 @@ export function createCommandCenter(deps: CommandCenterDeps): TuiSubmitPrompt {
         onEvent: options.onEvent,
       });
       const restoredMessages = app.loadSessionTranscript
-        ? await app.loadSessionTranscript()
+        ? previewTranscript(await app.loadSessionTranscript())
         : undefined;
 
       return {

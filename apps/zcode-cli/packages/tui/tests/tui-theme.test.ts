@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ContentPane } from "../src/app-transcript-components.js";
+import { transcriptFrame } from "../src/app-transcript-components.js";
 import {
   LIGHT_TUI_THEME,
   activeTuiTheme,
@@ -27,7 +27,7 @@ test("infers terminal theme mode from terminal background colors", () => {
 test("active theme controls legacy component colors", () => {
   try {
     setActiveTuiThemeMode("light");
-    const style = reactElementStyle(ContentPane({ focused: false, messages: [] }));
+    const style = reactElementStyle(transcriptFrame({ focused: false, messages: [] }));
 
     assert.equal(getActiveTuiThemeMode(), "light");
     assert.equal(activeTuiTheme().mode, "light");

@@ -1,3 +1,4 @@
+import { toolPreview } from "@zcode/shared";
 import { SessionEventType, type SessionEvent } from "@zcode/contracts";
 import type React from "react";
 import type { Message, ToolResultDisplay, ToolTranscriptPart } from "./app-model.js";
@@ -69,13 +70,17 @@ export function applyToolTranscriptEvent(
   }
 
   if (event.type === SessionEventType.ToolCallResult) {
+    const content = asRecord(payload.result).content;
+    const preview = typeof content === "string" && content ? toolPreview(content) : {};
+    const resultDisplay = resultDisplayFromPayload(payload);
     handlers.setMessages((current) =>
       updateOrAppendToolPart(
         current,
         toolCallId,
         toolName,
         {
-          resultDisplay: resultDisplayFromPayload(payload),
+          ...preview,
+          resultDisplay,
           status: "completed",
         },
         assistantMessageId,
@@ -212,8 +217,7 @@ function updateOrAppendToolPart(
       toolCallId,
       toolName,
       type: "tool",
-      ...(patch.error ? { error: patch.error } : {}),
-      ...(patch.resultDisplay ? { resultDisplay: patch.resultDisplay } : {}),
+      ...patch,
     },
     assistantMessageId,
   );

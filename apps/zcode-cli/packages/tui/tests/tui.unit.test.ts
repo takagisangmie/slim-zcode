@@ -3,7 +3,7 @@ import test from "node:test";
 import { SessionEventType, type SessionEvent } from "@zcode/contracts";
 import { getZCodeCopy } from "@zcode/i18n";
 import { LoginRequiredPanel } from "../src/app-components.js";
-import { ContentPane, MessageRow } from "../src/app-transcript-components.js";
+import { transcriptFrame, MessageRow } from "../src/app-transcript-components.js";
 import { EmptyTranscriptLogo, ZCODE_LOGO_LINES } from "../src/app-empty-transcript.js";
 import { SHIMMER_SWEEP_PERIOD_MS, shimmerTextSegments } from "../src/app-motion.js";
 import { ShikiDiffView, buildDiffRows, buildSplitDiffRows } from "../src/app-shiki-diff-view.js";
@@ -23,7 +23,7 @@ import {
   formatFileDiffDisplay,
   summarizeToolInput,
 } from "../src/app-tool-transcript.js";
-import { ToolTranscriptPartView } from "../src/app-tool-components.js";
+import { ToolTranscriptPartFrame } from "../src/app-tool-components.js";
 import { visibleSlashCommandWindow } from "../src/app-input.js";
 import { createSelectionState } from "../src/app-selection-state.js";
 import { normalizePromptInput } from "../src/state.js";
@@ -57,7 +57,7 @@ test("normalizes prompt input for the shell", () => {
 
 test("renders a ZCODE logo placeholder for an empty transcript", () => {
   const [child] = reactElementChildren(
-    ContentPane({ copy: EN_COPY, focused: false, messages: [] }),
+    transcriptFrame({ copy: EN_COPY, focused: false, messages: [] }),
   );
   const lines = collectTextLines(EmptyTranscriptLogo());
 
@@ -81,7 +81,7 @@ test("projects logo shimmer without changing the source text", () => {
 test("hides the empty transcript logo when messages are present", () => {
   const message: Message = { content: "hello", role: "user" };
   const [child] = reactElementChildren(
-    ContentPane({ copy: EN_COPY, focused: false, messages: [message] }),
+    transcriptFrame({ copy: EN_COPY, focused: false, messages: [message] }),
   );
   const lines = collectTextLines(MessageRow({ copy: EN_COPY, index: 0, message }));
 
@@ -206,6 +206,7 @@ test("restores resumed thought and tool transcript parts", () => {
         {
           detailLines: [],
           output: "file contents",
+          outputLineCount: 1,
           status: "completed",
           title: "Read src/app.ts",
           toolCallId: "call-1",
@@ -525,7 +526,7 @@ test("renders file diff with the Shiki diff renderer", () => {
     ],
   });
 
-  const view = ToolTranscriptPartView({
+  const view = ToolTranscriptPartFrame({
     part: {
       detailLines: [],
       resultDisplay,
@@ -539,7 +540,7 @@ test("renders file diff with the Shiki diff renderer", () => {
   const lines = collectTextNodes(view);
   const [diffElement] = collectElementsByType(view, ShikiDiffView);
 
-  assert.equal(lines[0]?.text, "Edit packages/tui/src/app.tsx");
+  assert.equal(lines[0]?.text, "- Edit packages/tui/src/app.tsx");
   assert.equal(
     lines.some((line) => line.text.startsWith("ok Tool")),
     false,
@@ -635,7 +636,7 @@ test("renders wide file diff with split view and no text separator", () => {
     ],
   });
 
-  const view = ToolTranscriptPartView({
+  const view = ToolTranscriptPartFrame({
     part: {
       detailLines: [],
       resultDisplay,

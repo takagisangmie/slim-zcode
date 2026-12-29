@@ -1,3 +1,4 @@
+import { thoughtPreview } from "@zcode/shared";
 import type { Message, TextTranscriptPart, ThoughtTranscriptPart } from "./app-model.js";
 
 const AGENT_ROLE = "agent";
@@ -169,6 +170,7 @@ function completeActiveThoughtPart(message: Message): Message {
   if (thought?.type === "thought") {
     updated[lastActiveIndex] = {
       ...thought,
+      ...thoughtPreview(thought.text,thought.contentCharCount),
       status: COMPLETED_THOUGHT_STATUS,
     };
   }
@@ -182,7 +184,7 @@ function completeThoughtParts(message: Message): Message {
     ...message,
     parts: parts.map((part) =>
       part.type === "thought" && part.status === STREAMING_THOUGHT_STATUS
-        ? { ...part, status: COMPLETED_THOUGHT_STATUS }
+        ? { ...part, ...thoughtPreview(part.text,part.contentCharCount), status: COMPLETED_THOUGHT_STATUS }
         : part,
     ),
   };

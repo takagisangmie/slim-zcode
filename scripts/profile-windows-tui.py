@@ -2,6 +2,7 @@
 Only the temporary, isolated extraction is instrumented; the executable is unchanged.
 Use keys-first to isolate keystrokes from a burst of synthetic mouse records.
 Optional A/B switches are static, nomove, alt, fps60, max60 and max120.
+Use window [baseline|unwindowed] for the 250-message /resume fixture.
 Use wheel to profile a long transcript. Optional switches are max30, max60, max120 and alt.
 """
 import importlib.util
@@ -33,6 +34,7 @@ body = "".join(chunks)
 parts = [body[len(body)*i//240:len(body)*(i+1)//240] for i in range(240)]
 parts[-1] += "PROFILE_DONE"
 sent = []
+session_ids = []
 
 
 class Mock(BaseHTTPRequestHandler):
@@ -42,6 +44,7 @@ class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         sent.append(req["messages"][-1]["content"])
+        session_ids.append(self.headers["x-session-id"])
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
@@ -246,7 +249,10 @@ def measure(c):
 
 
 stop(start())
-if "wheel" in sys.argv:
+if "window" in sys.argv:
+    import windows_transcript
+    windows_transcript.run(exe, env, work, scratch, start, stop, session_ids)
+elif "wheel" in sys.argv:
     import windows_wheel
     windows_wheel.run(q, exe, env, work, scratch, start, stop)
 else:

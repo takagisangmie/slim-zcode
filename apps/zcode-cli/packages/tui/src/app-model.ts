@@ -62,6 +62,8 @@ export type ToolTranscriptPart = {
   detailLines: string[];
   error?: string;
   output?: string;
+  outputLineCount?: number;
+  outputClipped?: boolean;
   resultDisplay?: ToolResultDisplay;
   status: "pending" | "running" | "completed" | "failed";
   title?: string;

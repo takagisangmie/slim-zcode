@@ -1,5 +1,5 @@
 import type { SessionEvent, TurnId } from "@zcode/contracts";
-import type { ModelSelection } from "@zcode/shared";
+import { thoughtPreview, toolPreview, type ModelSelection } from "@zcode/shared";
 import type React from "react";
 import type {
   DraftAttachment,
@@ -90,9 +90,8 @@ function restoreTranscriptPart(
   if (part.type === "thought") {
     return part.text.trim().length > 0
       ? {
-          contentCharCount: part.text.length,
+          ...thoughtPreview(part.text,part.contentCharCount),
           status: "thought",
-          text: part.text,
           type: "thought",
         }
       : undefined;
@@ -106,7 +105,8 @@ function restoreTranscriptPart(
   return {
     detailLines: projection.detailLines,
     ...(part.error ? { error: part.error } : {}),
-    ...(part.output ? { output: part.output } : {}),
+    ...(part.output ? toolPreview(part.output,part.outputLineCount) : {}),
+    ...(part.outputClipped ? {outputClipped:true} : {}),
     ...(resultDisplay ? { resultDisplay } : {}),
     status: part.status,
     title: projection.title ?? part.title,

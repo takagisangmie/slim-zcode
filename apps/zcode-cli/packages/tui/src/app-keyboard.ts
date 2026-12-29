@@ -332,7 +332,7 @@ export function useTuiKeyboardControls({
           return;
         }
 
-        if (process.platform === "win32" && handleTranscriptNavigation(renderer.root, key, draftValue)) {
+        if (handleTranscriptNavigation(renderer.root, key, draftValue)) {
           consumeKey(key);
           return;
         }

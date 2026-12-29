@@ -86,7 +86,8 @@ export function ThoughtTranscriptPartFrame({
               key: "thought-content",
               style: { fg: palette.muted, width: "100%", wrapMode: "word" },
             },
-            part.text.trim(),
+            part.text.trim() + (part.status === "thought" && part.contentCharCount > part.text.length
+              ? "\n" + copy.transcript.thoughtTruncated : ""),
           ),
         ]
       : []),

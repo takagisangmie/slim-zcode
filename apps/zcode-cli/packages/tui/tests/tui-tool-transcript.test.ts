@@ -7,7 +7,7 @@ import {
   buildToolTranscriptProjection,
 } from "../src/app-tool-transcript.js";
 import { formatToolFilePath } from "../src/app-tool-path-display.js";
-import { ToolTranscriptPartView } from "../src/app-tool-components.js";
+import { ToolTranscriptPartFrame } from "../src/app-tool-components.js";
 
 test("formats Read paths relative to the workspace", () => {
   assert.equal(
@@ -101,8 +101,8 @@ test("renders Read errors under the path title with error styling", () => {
   assert.equal(part.status, "failed");
   assert.equal(part.error, "File not found: /workspace/project/does-not-exist.js");
 
-  const lines = collectTextNodes(ToolTranscriptPartView({ part }));
-  assert.equal(lines[0]?.text, "Read does-not-exist.js");
+  const lines = collectTextNodes(ToolTranscriptPartFrame({ part }));
+  assert.equal(lines[0]?.text, "- Read does-not-exist.js");
   assert.equal(lines[0]?.style.fg, "#94a3b8");
   assert.equal(lines[1]?.text, "File not found: /workspace/project/does-not-exist.js");
   assert.equal(lines[1]?.style.fg, "#fca5a5");
@@ -117,12 +117,27 @@ test("renders the tool title and indented detail rows", () => {
     type: "tool",
   };
 
-  const view = ToolTranscriptPartView({ part });
+  const view = ToolTranscriptPartFrame({ part });
   const lines = collectTextNodes(view);
 
-  assert.equal(lines[0]?.text, "Tool Bash running");
+  assert.equal(lines[0]?.text, "- Tool Bash running");
   assert.equal(lines[1]?.text, "  command: npm test");
   assert.equal(lines[2]?.text, "  cwd: packages/tui");
+});
+
+test("live and unscheduled tool results keep only display previews", () => {
+  for (const scheduled of [true, false]) {
+    const state = createToolProjectionState("/workspace");
+    const call = {toolName:"Bash",toolCallId:"call-large"};
+    if (scheduled) state.apply(sessionEvent(SessionEventType.ToolCallScheduled, call));
+    state.apply(sessionEvent(SessionEventType.ToolCallResult, {
+      ...call, result: {success:true,content:"foo\n".repeat(500000)},
+    }));
+    const part = onlyToolPart(state.messages);
+    assert.equal(part.outputLineCount,500001);
+    assert.equal(part.output?.split("\n").length,24);
+    assert.equal(part.status,"completed");
+  }
 });
 
 function createToolProjectionState(workspaceDirectory: string): {

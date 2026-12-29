@@ -238,6 +238,9 @@ export interface TuiCopy {
     starting: string;
   };
   transcript: {
+    earlier(count: number, next: number): string;
+    outputLines(count: number): string;
+    thoughtTruncated: string;
     compact: {
       completed: string;
       failed: string;

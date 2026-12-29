@@ -135,12 +135,15 @@ export type TuiRestoredTranscriptPart =
     }
   | {
       text: string;
+      contentCharCount?: number;
       type: "thought";
     }
   | {
       error?: string;
       input: Record<string, unknown>;
       output?: string;
+      outputLineCount?: number;
+      outputClipped?: boolean;
       resultDisplay?: ToolResultDisplayPayload;
       status: "pending" | "running" | "completed" | "failed";
       title?: string;

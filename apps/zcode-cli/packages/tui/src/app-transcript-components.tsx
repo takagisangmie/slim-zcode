@@ -10,7 +10,8 @@ import { ToolTranscriptPartView } from "./app-tool-components.js";
 import { WorkflowRunCardView } from "./app-workflow-card.js";
 import type { TuiWorkflowCard } from "./app-workflow-mirror.js";
 import { getActiveTuiThemeMode } from "./theme/index.js";
-import { bindTranscriptScroll } from "./app-transcript-scroll.js";
+import { historical, useTranscriptWindow } from "./app-transcript-window.js";
+import { truncateDisplay } from "./app-terminal-width.js";
 
 const h = React.createElement as (
   type: React.ElementType | string,
@@ -21,32 +22,40 @@ const h = React.createElement as (
 const USER_MESSAGE_VERTICAL_PADDING = 1;
 const TranscriptRow = React.memo(MessageRow);
 
-export function ContentPane({
-  animateEmptyLogo = false,
-  copy = DEFAULT_TUI_COPY,
-  expandedWorkflowRunIds,
-  emptyText,
-  id,
-  focused,
-  messages,
-  terminalWidth = 100,
-  workflowCardsByToolCallId,
-}: {
-  animateEmptyLogo?: boolean;
-  copy?: TuiCopy;
-  expandedWorkflowRunIds?: ReadonlySet<string>;
-  emptyText?: string;
-  id?: string;
-  focused: boolean;
-  messages: Message[];
-  terminalWidth?: number;
-  workflowCardsByToolCallId?: ReadonlyMap<string, TuiWorkflowCard>;
-}): React.ReactElement {
+export function ContentPane(props: Parameters<typeof transcriptFrame>[0]): React.ReactElement {
+  return transcriptFrame(props, useTranscriptWindow(props.messages));
+}
+
+export function transcriptFrame(
+  {
+    animateEmptyLogo = false,
+    copy = DEFAULT_TUI_COPY,
+    expandedWorkflowRunIds,
+    emptyText,
+    id,
+    focused,
+    messages,
+    terminalWidth = 100,
+    workflowCardsByToolCallId,
+  }: {
+    animateEmptyLogo?: boolean;
+    copy?: TuiCopy;
+    expandedWorkflowRunIds?: ReadonlySet<string>;
+    emptyText?: string;
+    id?: string;
+    focused: boolean;
+    messages: Message[];
+    terminalWidth?: number;
+    workflowCardsByToolCallId?: ReadonlyMap<string, TuiWorkflowCard>;
+  },
+  window?: ReturnType<typeof useTranscriptWindow>,
+): React.ReactElement {
+  const hidden = window?.hidden ?? 0;
   return h(
     "scrollbox",
     {
       id,
-      ref: process.platform === "win32" ? bindTranscriptScroll : undefined,
+      ref: window?.box,
       focused,
       stickyScroll: true,
       stickyStart: "bottom",
@@ -76,24 +85,46 @@ export function ContentPane({
         },
       },
     },
+    ...(hidden && window
+      ? [
+          h(
+            "box",
+            {
+              key: "collapsed-history",
+              onMouseUp: window.load,
+              style: { height: 1, flexShrink: 0, width: "100%" },
+            },
+            h(
+              "text",
+              { selectable: false, style: { fg: palette.accent, wrapMode: "none", height: 1 } },
+              truncateDisplay(
+                copy.transcript.earlier(hidden, window.next),
+                Math.max(1, terminalWidth - 4),
+              ),
+            ),
+          ),
+        ]
+      : []),
     ...(messages.length === 0
       ? [
           emptyText
             ? h("text", { key: "empty", style: { fg: palette.muted } }, emptyText)
             : h(EmptyTranscriptLogo, { animated: animateEmptyLogo, key: "empty-transcript-logo" }),
         ]
-      : messages.map((message, index) =>
-          h(TranscriptRow, {
+      : messages.slice(hidden).map((message, offset) => {
+          const index = hidden + offset;
+          return h(TranscriptRow, {
+            isHistorical: historical(message, index, messages.length),
             themeMode: getActiveTuiThemeMode(),
             copy,
             expandedWorkflowRunIds,
             index,
-            key: `${index}-${message.role}`,
+            key: message.id ?? "msg-" + index + "-" + message.role,
             message,
             terminalWidth,
             workflowCardsByToolCallId,
-          }),
-        )),
+          });
+        })),
   );
 }
 
@@ -101,12 +132,14 @@ export function MessageRow({
   copy = DEFAULT_TUI_COPY,
   expandedWorkflowRunIds,
   message,
+  isHistorical = false,
   terminalWidth = 100,
   workflowCardsByToolCallId,
 }: {
   copy?: TuiCopy;
   expandedWorkflowRunIds?: ReadonlySet<string>;
   index: number;
+  isHistorical?: boolean;
   message: Message;
   terminalWidth?: number;
   workflowCardsByToolCallId?: ReadonlyMap<string, TuiWorkflowCard>;
@@ -165,6 +198,8 @@ export function MessageRow({
         }
         // 无命中就回落今日的文本投影（编过但没有 run、或镜像尚未补种）。
         return h(ToolTranscriptPartView, {
+          defaultCollapsed: isHistorical && part.status === "completed",
+          copy,
           key: `tool-${part.toolCallId}`,
           part,
           terminalWidth,
